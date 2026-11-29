@@ -7,6 +7,8 @@
 	THE SESSION is kept in the browser (SESSION_KEY), renewed with its refresh token before it runs out, so a player stays logged in.
 	The links in the emails (confirming the account, a new password) come back to this page with the session in the address (#): taken
 	from there (emailLink), a new password's saying so, for the menu to ask for one.
+	THE TERMS OF USE (terms.js) agreed to are kept with the account (its own metadata: terms_version, terms_accepted_at), so a player logged
+	in agrees once (again only when they change: their version); signing up agrees to them.
 	THE KEY here (KEY) is the project's publishable key: made to be in a web page. What anyone can do with it is only what the database's
 	rules let them (row level security: a player their own profile and saves, and nothing else).
 	LOADING A SAVE (startSave): the save file read (its FORMAT, its version, gzipped JSON: as saveGame.js writes it) and put where the
@@ -41,7 +43,7 @@ async function call(path, { method = 'GET', body = null, auth = true, headers = 
 	return data;
 }
 function keep(s) {
-	account.session = s && s.access_token ? { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at ?? Math.floor(Date.now() / 1000) + (s.expires_in ?? 3600), user: { id: s.user?.id, email: s.user?.email } } : null;
+	account.session = s && s.access_token ? { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at ?? Math.floor(Date.now() / 1000) + (s.expires_in ?? 3600), user: { id: s.user?.id, email: s.user?.email, meta: s.user?.user_metadata ?? s.user?.meta ?? {} } } : null;
 	try { account.session ? localStorage.setItem(SESSION_KEY, JSON.stringify(account.session)) : localStorage.removeItem(SESSION_KEY); } catch (e) { /* (nowhere to keep it) */ }
 }
 // renewed before it runs out (see THE SESSION at the top)
@@ -70,11 +72,11 @@ export async function loadSlots() {
 // SIGNING UP, LOGGING IN, OUT, A NEW PASSWORD
 const NAME_RULE = /^[A-Za-z0-9_]{3,20}$/;
 const back = () => location.origin + location.pathname;
-export async function signUp(username, email, password) {
+export async function signUp(username, email, password, termsVersion = 0) {
 	if (!NAME_RULE.test(username)) throw new Error('A username is 3 to 20 letters, numbers or _');
 	if (password.length < 6) throw new Error('A password is 6 characters at the least');
 	if (await call('/rest/v1/rpc/username_taken', { method: 'POST', body: { name: username }, auth: false })) throw new Error('That username is taken');
-	const r = await call(`/auth/v1/signup?redirect_to=${encodeURIComponent(back())}`, { method: 'POST', body: { email, password, data: { username } }, auth: false });
+	const r = await call(`/auth/v1/signup?redirect_to=${encodeURIComponent(back())}`, { method: 'POST', body: { email, password, data: { username, terms_version: termsVersion, terms_accepted_at: new Date().toISOString() } }, auth: false });
 	// (confirming the email first, if the project asks for it: no session until the link in it is followed)
 	if (r?.access_token) { keep(r); await whoAmI(); await loadSlots(); return 'Signed up and logged in'; }
 	return `Nearly there: follow the link in the email sent to ${email}, then log in`;
@@ -97,6 +99,14 @@ export async function setPassword(password) {
 	if (password.length < 6) throw new Error('A password is 6 characters at the least');
 	await call('/auth/v1/user', { method: 'PUT', body: { password } });
 	return 'Password changed';
+}
+
+// THE TERMS OF USE (see the top): agreed to, by the account logged in (this version, or a later one)
+export const termsAgreed = (version) => !!account.session && Number(account.session.user.meta?.terms_version) >= version;
+export async function agreeTerms(version) {
+	const user = await call('/auth/v1/user', { method: 'PUT', body: { data: { terms_version: version, terms_accepted_at: new Date().toISOString() } } });
+	keep({ ...account.session, user });
+	told();
 }
 
 // THE SLOTS

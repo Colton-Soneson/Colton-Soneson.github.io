@@ -2,6 +2,7 @@ import { canvas } from './deviceSelection.js'
 import { settings } from './settings.js';
 import { imguiParams, gui, guiShown } from './imguiLoader.js';
 import * as help from './controlsHelp.js'
+import { INK, SOFT, HAND, PAPER } from './charcoal.js'
 import * as atmosphere from './atmosphere.js'
 import * as hunting from './hunting.js'
 import * as ballistics from './ballistics.js'
@@ -50,6 +51,12 @@ import { PRESETS } from './graphicsPresets.js';
 		invite codes		no one in between at all. The host makes an invite code for each player and sends it to them
 							(a chat, an email), they paste it in and get a reply code, send that back, and the host pastes it in.
 							The codes carry what WebRTC needs to connect (SDP and its ICE candidates), compressed
+	THE SAFEGUARDS: a room code is ROOM_CODE_LENGTH letters (about a million million of them: not to be guessed); every message heard is
+	looked at before it is read, and one longer than a message of its kind can be (MOST_TEXT: from a joiner, or from the host) is
+	dropped, and a joiner that sends DROPS_TO_KICK of them is put out; and no one joins until the host lets them in (THE DOOR: their name
+	asked about, allowed or turned away, ASK_SECONDS to answer, then turned away), nothing of the game sent to them nor heard from them
+	until then. The players' browsers talk to each other directly, so each can see the other's IP address: the host's panel says so (THE
+	NOTICE), as does the main menu's Join (menu.js).
 	Either way the browsers find a way through to each other with the help of a STUN server (ICE_SERVERS). Some networks
 	(strict company ones, some mobile carriers) let nothing through without a relay (TURN), which this does not have.
 
@@ -128,7 +135,13 @@ import { PRESETS } from './graphicsPresets.js';
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 const PEERJS_SCRIPT = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const ROOM_PREFIX = 'webgpu-life-hunt-';		// (the public server is shared with everyone who uses PeerJS: the room codes are kept to ours)
-const ROOM_CODE_LENGTH = 5;
+const ROOM_CODE_LENGTH = 8;
+// THE SAFEGUARDS (see the top): characters a message may be, from a joiner (its state, a shot, a vehicle's) and from the host (the world, the
+//		houses, a big one's piece: BIG_PIECE); and how many too big a joiner may send before it is put out. Seconds the host has to let one in
+const MOST_TEXT = { fromJoiner: 128 * 1024, fromHost: 8 * 1024 * 1024 };
+const DROPS_TO_KICK = 5;
+const ASK_SECONDS = 60;
+const NOTICE = 'Games are hosted by the players themselves (peer to peer): everyone in a game can see the IP address of everyone they are connected to. Only play with people you trust. Using Cosonio to track, look up or share anyone\'s IP address, or for any cybercrime, is against its Terms of Use.';
 const ROOM_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';	// (no 0 and O, 1 and I)
 const INVITE_PREFIX = 'HUNT-INVITE-', REPLY_PREFIX = 'HUNT-REPLY-';
 const GATHER_SECONDS = 4;			// the most to wait for the ICE candidates before the code is made
@@ -197,12 +210,28 @@ function send(channel, message) {
 		netStats.sent++;
 	}
 }
+// a message heard on a link: looked at first (THE SAFEGUARDS: too long, dropped; a joiner that keeps sending them, put out), then read
+function readMessage(link, data) {
+	netStats.received++;
+	const most = role == 'host' ? MOST_TEXT.fromJoiner : MOST_TEXT.fromHost;
+	if (typeof data != 'string' || data.length > most) {
+		netStats.dropped = (netStats.dropped ?? 0) + 1;
+		link.drops = (link.drops ?? 0) + 1;
+		console.warn('net: a message too big (or not text) dropped', typeof data == 'string' ? data.length : typeof data);
+		if (role == 'host' && link.drops >= DROPS_TO_KICK) { say('A player sent too much, and was put out'); link.close(); }
+		return;
+	}
+	let message;
+	try { message = JSON.parse(data); } catch (error) { console.warn('net: a message that could not be read', error); return; }
+	if (!message || typeof message != 'object') return;
+	link.onMessage(message);
+}
 // a link over a WebRTC connection of our own, with a game channel (reliable, in order) and a fast one (neither)
 function rtcLink(pc, game, fast) {
 	const link = makeLink();
 	link.pc = pc;
 	const wire = (channel) => {
-		channel.onmessage = (event) => { netStats.received++; try { link.onMessage(JSON.parse(event.data)); } catch (error) { console.warn('net: a message that could not be read', error); } };
+		channel.onmessage = (event) => readMessage(link, event.data);
 		channel.onclose = () => lose();
 	};
 	const lose = () => { if (link.closed) return; link.closed = true; link.open = false; link.onClose(); };
@@ -230,7 +259,7 @@ function peerLink(connection) {
 	const link = makeLink();
 	const lose = () => { if (link.closed) return; link.closed = true; link.open = false; link.onClose(); };
 	connection.on('open', () => { link.open = true; link.onOpen(); });
-	connection.on('data', (data) => { netStats.received++; try { link.onMessage(typeof data == 'string' ? JSON.parse(data) : data); } catch (error) { console.warn('net: a message that could not be read', error); } });
+	connection.on('data', (data) => readMessage(link, data));
 	connection.on('close', lose);
 	connection.on('error', lose);
 	const sendIt = (message) => { if (link.open) { connection.send(JSON.stringify(message)); netStats.sent++; } };
@@ -665,24 +694,58 @@ export async function acceptReply(code) {
 	await invite.pc.setRemoteDescription({ type: 'answer', sdp: reply.sdp });
 	say('Connecting a player…');
 }
-// a joiner on its way in: it says hello once its link is open, and then it is in the game
+// THE DOOR (see THE SAFEGUARDS at the top): the host asked whether each one at it may come in. A card of its own over the game, whether
+//		the controls are shown or not: their name, Allow (Y) or Turn away (N), the first asked first; ASK_SECONDS and they are turned away
+const asking = [];			// { name, answer(yes), until }
+const door = document.createElement('div');
+door.style.cssText = `position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 45; display: none; padding: 12px 18px 14px; min-width: 300px;
+	background: url(${PAPER}); color: ${INK}; font-family: ${HAND}; border: 1.8px solid ${INK}; border-radius: 4px 7px 3px 6px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); text-align: center;`;
+document.body.appendChild(door);
+function showDoor() {
+	const next = asking[0];
+	door.style.display = next ? '' : 'none';
+	if (!next) return;
+	const left = Math.max(0, Math.ceil(next.until - performance.now() / 1000));
+	door.innerHTML = `<div style="font-size: 17px;"><b>${html(next.name)}</b> wants to join your game</div>
+		<div style="font-size: 12px; color: ${SOFT}; margin: 4px 0 8px;">They will see your IP address, and you theirs${asking.length > 1 ? ` · ${asking.length - 1} more waiting` : ''} · ${left} s</div>
+		<button data-door="yes" style="font: inherit; color: ${INK}; background: transparent; border: 1.6px solid ${INK}; border-radius: 4px 2px 5px 3px; padding: 2px 14px; margin: 0 6px; cursor: pointer;">Allow (Y)</button>
+		<button data-door="no" style="font: inherit; color: ${INK}; background: transparent; border: 1.6px solid ${INK}; border-radius: 4px 2px 5px 3px; padding: 2px 14px; margin: 0 6px; cursor: pointer;">Turn away (N)</button>`;
+}
+function answerDoor(yes) {
+	const next = asking.shift();
+	if (next) next.answer(yes);
+	showDoor();
+}
+door.addEventListener('click', (event) => { const b = event.target.closest('[data-door]'); if (b) answerDoor(b.dataset.door == 'yes'); });
+window.addEventListener('keydown', (event) => {
+	if (!asking.length || event.repeat || event.target?.closest?.('input, textarea')) return;
+	if (event.code == 'KeyY' || event.code == 'KeyN') { event.preventDefault(); answerDoor(event.code == 'KeyY'); }
+});
+setInterval(() => {
+	const now = performance.now() / 1000;
+	while (asking.length && asking[0].until <= now) answerDoor(false);
+	if (asking.length) showDoor();
+}, 1000);
+function askAtDoor(name, answer) {
+	asking.push({ name, answer, until: performance.now() / 1000 + ASK_SECONDS });
+	showDoor();
+	help.toast(`${name} wants to join: Y to allow, N to turn away`, 4);
+}
+export const doorForTest = { asking: () => asking.map((a) => a.name), answer: (yes) => answerDoor(yes) };
+export const sendToHostForTest = (message) => hostLink?.sendGame(message);
+
+// a joiner on its way in: it says hello once its link is open, the host lets it in (THE DOOR), and then it is in the game
 function takeJoiner(link, invite = null) {
 	link.onMessage = (message) => {
-		if (message.t == 'hello' && !link.joiner) {
-			if (invite) invites.delete(invite);
-			const id = nextId++;
-			const joiner = { id, name: String(message.name || 'Hunter').slice(0, 20), link, state: null };
-			link.joiner = joiner;
-			joiners.set(id, joiner);
-			names.set(id, joiner.name);
-			health.set(id, players.HEALTH);
-			players.addOther(id, joiner.name);
-			link.sendGame({ t: 'welcome', id, players: everyone(), world: worldNow(), clock: [atmosphere.sunCycles, settings.sunCycleAngle], waves: water.waveClock(), folk: townFolk.folkClock(), scores: scoreList(),
-				vehicles: allVehicles().map(({ kind, v }) => ({ kind, s: VEHICLES[kind].share(v) })), course: discgolf.courseShare(), houses: town.housesShare(true) });
-			toAll({ t: 'join', id, name: joiner.name }, id);
-			survivalNet.joined(id);
-			players.addFeed(joiner.name + ' joined');
-			say('Hosting');
+		if (message.t == 'hello' && !link.joiner && !link.asked) {
+			link.asked = true;
+			const name = String(message.name || 'Hunter').slice(0, 20);
+			say(`${name} is at the door`);
+			askAtDoor(name, (yes) => {
+				if (link.closed) return;
+				if (!yes) { link.sendGame({ t: 'denied' }); setTimeout(() => link.close(), 600); say('Hosting'); return; }
+				admit(link, name, invite);
+			});
 			return;
 		}
 		if (link.joiner) fromJoiner(link.joiner, message);
@@ -701,6 +764,23 @@ function takeJoiner(link, invite = null) {
 		players.addFeed(joiner.name + ' left');
 		refreshPanel();
 	};
+}
+// let in: given its number, told the world, and the others told of it
+function admit(link, name, invite) {
+	if (invite) invites.delete(invite);
+	const id = nextId++;
+	const joiner = { id, name, link, state: null };
+	link.joiner = joiner;
+	joiners.set(id, joiner);
+	names.set(id, joiner.name);
+	health.set(id, players.HEALTH);
+	players.addOther(id, joiner.name);
+	link.sendGame({ t: 'welcome', id, players: everyone(), world: worldNow(), clock: [atmosphere.sunCycles, settings.sunCycleAngle], waves: water.waveClock(), folk: townFolk.folkClock(), scores: scoreList(),
+		vehicles: allVehicles().map(({ kind, v }) => ({ kind, s: VEHICLES[kind].share(v) })), course: discgolf.courseShare(), houses: town.housesShare(true) });
+	toAll({ t: 'join', id, name: joiner.name }, id);
+	survivalNet.joined(id);
+	players.addFeed(joiner.name + ' joined');
+	say('Hosting');
 }
 function fromJoiner(joiner, message) {
 	if (message.t == 'st') {
@@ -831,7 +911,7 @@ export async function joinInvite(code) {
 }
 function joinWith(link) {
 	hostLink = link;
-	link.onOpen = () => link.sendGame({ t: 'hello', name: myName });
+	link.onOpen = () => { link.sendGame({ t: 'hello', name: myName }); say('Waiting for the host to let you in…'); };
 	link.onMessage = heard;
 	link.onClose = () => {
 		if (role == 'off') return;
@@ -846,6 +926,10 @@ function heard(message) {
 	switch (message.t) {
 		case 'sv':
 			if (role == 'joined') survivalNet.heard(message, 'host');
+			break;
+		case 'denied':
+			// (THE DOOR: the host did not let this player in)
+			if (role == 'joining') { leaveGame(false); say('The host did not let you in'); }
 			break;
 		case 'welcome':
 			role = 'joined';
@@ -1423,6 +1507,8 @@ function refreshPanel() {
 	const header = `<div style="display: flex; justify-content: space-between; align-items: center;"><div style="font-size: 16px; font-weight: 600;">Multiplayer</div><button data-do="close" style="${styles.quiet} padding: 2px 9px;">×</button></div>`;
 	const status = netStats.status ? `<div style="margin-top: 8px; color: #9fc3ff;">${html(netStats.status)}</div>` : '';
 	const error = s.error ? `<div style="margin-top: 8px; color: #ff9b8a;">${html(s.error)}</div>` : '';
+	// (THE NOTICE: see THE SAFEGUARDS at the top)
+	const noticeStyle = 'margin-top: 10px; font-size: 11px; line-height: 1.45; color: #9aa1ad;';
 	// (the host can take anyone to where it is, or go to them)
 	const moveButtons = (id) => role == 'host' && id !== myId
 		? `<div style="display: flex; gap: 6px; margin-top: 3px;"><button data-do="bring" data-id="${id}" style="${styles.quiet} padding: 2px 8px; font-size: 12px;">Bring here</button><button data-do="goTo" data-id="${id}" style="${styles.quiet} padding: 2px 8px; font-size: 12px;">Go to</button></div>` : '';
@@ -1431,7 +1517,7 @@ function refreshPanel() {
 
 	if (role == 'off' || (role == 'joining' && s.view == 'start')) {
 		body = `<div style="${styles.label}">Your name</div><input data-field="name" style="${styles.input}" maxlength="20" value="${html(myName)}">`
-			+ `<div style="${styles.label}">Host</div><button data-do="host" style="${styles.button}">Host a game</button>`
+			+ `<div style="${styles.label}">Host</div><button data-do="host" style="${styles.button}">Host a game</button><div style="${noticeStyle}">${html(NOTICE)}</div>`
 			+ `<div style="${styles.label}">Join with a room code</div><div style="display: flex; gap: 8px;"><input data-field="room" style="${styles.input} text-transform: uppercase; font-family: ui-monospace, monospace; letter-spacing: 0.1em;" maxlength="${ROOM_CODE_LENGTH}" placeholder="ABCDE"><button data-do="joinRoom" style="${styles.button}">Join</button></div>`
 			+ `<div style="${styles.label}">Or join with an invite code</div><textarea data-field="invite" style="${styles.code}" placeholder="${INVITE_PREFIX}…"></textarea><div style="margin-top: 8px;"><button data-do="joinInvite" style="${styles.quiet}">Next</button></div>`;
 	} else if (role == 'joining') {
@@ -1445,7 +1531,7 @@ function refreshPanel() {
 			+ (s.invite
 				? `<div style="color: #9aa1ad;">1. Send them this invite code.</div><textarea readonly style="${styles.code}">${html(s.invite)}</textarea><div style="margin: 6px 0 8px;"><button data-do="copyInvite" style="${styles.quiet}">Copy</button></div><div style="color: #9aa1ad;">2. Paste the reply code they send back.</div><textarea data-field="reply" style="${styles.code}" placeholder="${REPLY_PREFIX}…"></textarea><div style="margin-top: 8px; display: flex; gap: 8px;"><button data-do="acceptReply" style="${styles.button}">Connect</button><button data-do="newInvite" style="${styles.quiet}">Another invite</button></div>`
 				: `<button data-do="newInvite" style="${styles.quiet}">Make an invite code</button>`)
-			+ playerList() + `<div style="margin-top: 14px;"><button data-do="leave" style="${styles.quiet}">Stop hosting</button></div>`;
+			+ playerList() + `<div style="margin-top: 14px;"><button data-do="leave" style="${styles.quiet}">Stop hosting</button></div><div style="${noticeStyle}">${html(NOTICE)}</div>`;
 	} else if (role == 'joined') {
 		body = playerList() + `<div style="margin-top: 14px;"><button data-do="leave" style="${styles.quiet}">Leave the game</button></div>`;
 	}

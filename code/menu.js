@@ -1,6 +1,7 @@
 import { INK, SOFT, FAINT, RED, HAND, PAPER } from './charcoal.js'
 import { hideLoading, showLoading } from './loading.js'
 import * as core from './accountCore.js'
+import { showTerms, TERMS_VERSION } from './terms.js'
 
 /*
 	THE MAIN MENU: the first thing on the page, before any of the game is loaded (main.js loads it once something is chosen here). Charcoal
@@ -14,6 +15,8 @@ import * as core from './accountCore.js'
 							one; and a save file from this computer, under it
 		Join Game			a room code (and a name to go by), on the right: the Survival mode, joined to the game with that code (net.js)
 	THE ACCOUNT, top right: log in, sign up, a new password, log out. Logging in looks for the account's saves.
+	THE TERMS OF USE (terms.js): agreed to before anything can be played, on every visit while not logged in; an account agrees once (kept
+	with it: accountCore.js), and signing up agrees to them (its box ticked). Read at any time from the foot of the menu.
 	What is chosen is given back to main.js ({ mode, join }) and the loading screen comes back (loading.js). A save already waiting (the game
 	loaded one: the page loaded again with it, saveGame.js) goes straight on, with no menu.
 */
@@ -69,6 +72,7 @@ function render() {
 		<div><button class="m-btn" data-act="login" ${dis}>Log in</button><button class="m-link" data-act="side:forgot">Forgot password</button><button class="m-link" data-act="side:signup">Sign up</button></div>`;
 	else if (ui.side == 'signup') side = `<h3>Sign up</h3><div class="m-when" style="font-size:13px; color:${SOFT};">Three saves kept on the site, to load from anywhere</div>
 		<label>Username</label><input data-f="username" autocomplete="username" maxlength="20"><label>Email</label><input data-f="email" type="email" autocomplete="email"><label>Password</label><input data-f="password" type="password" autocomplete="new-password">
+		<label style="display:flex; gap:8px; align-items:flex-start; color:${INK}; font-size:13px; margin-top:10px;"><input data-f="agree" type="checkbox" style="width:auto; margin-top:3px;"><span>I agree to the <a href="#" data-act="terms" style="color:${INK};">Terms of Use</a></span></label>
 		<div><button class="m-btn" data-act="signup" ${dis}>Sign up</button><button class="m-link" data-act="side:login">I have an account</button></div>`;
 	else if (ui.side == 'forgot') side = `<h3>A new password</h3><label>Email</label><input data-f="email" type="email" autocomplete="email">
 		<div><button class="m-btn" data-act="forgot" ${dis}>Email me a link</button><button class="m-link" data-act="side:login">Back</button></div>`;
@@ -82,10 +86,11 @@ function render() {
 	} else if (ui.side == 'join') {
 		let name = '';
 		try { name = localStorage.getItem('huntName') || ''; } catch (e) { /* */ }
-		side = `<h3>Join a game</h3><label>Your name</label><input data-f="name" maxlength="20" value="${html(name)}"><label>Room code (the host's)</label><input data-f="code" maxlength="5" style="text-transform:uppercase; letter-spacing:0.2em;">
-			<div><button class="m-btn" data-act="join" ${dis}>Join</button><button class="m-link" data-act="side:">Close</button></div>`;
+		side = `<h3>Join a game</h3><label>Your name</label><input data-f="name" maxlength="20" value="${html(name)}"><label>Room code (the host's)</label><input data-f="code" maxlength="8" style="text-transform:uppercase; letter-spacing:0.2em;">
+			<div><button class="m-btn" data-act="join" ${dis}>Join</button><button class="m-link" data-act="side:">Close</button></div>
+			<div style="margin-top:10px; font-size:12px; line-height:1.45; color:${SOFT};">Games are hosted by the players themselves: the host will see your IP address, and you theirs. Join only people you trust. The host has to let you in.</div>`;
 	}
-	const typed = Object.fromEntries([...root.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value]));
+	const typed = Object.fromEntries([...root.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.type == 'checkbox' ? el.checked : el.value]));
 	root.innerHTML = `<div class="m-title">Cosonio</div>
 		<div class="m-account">${account}</div>
 		<div class="m-list ${side || ui.msg || ui.err ? 'm-aside' : ''}">
@@ -97,8 +102,9 @@ function render() {
 			<button class="m-item ${ui.side == 'join' ? 'm-on' : ''}" data-act="side:join" ${dis}>Join Game</button>
 			<button class="m-small" data-act="file">or open a save file from this computer</button>
 		</div>
+		<button class="m-small" data-act="terms" style="position:absolute; left:50%; bottom:14px; transform:translateX(-50%);">Terms of Use</button>
 		${side || ui.msg || ui.err ? `<div class="m-side">${side}${ui.msg ? `<div class="m-msg">${html(ui.msg)}</div>` : ''}${ui.err ? `<div class="m-err">${html(ui.err)}</div>` : ''}</div>` : ''}`;
-	for (const el of root.querySelectorAll('[data-f]')) if (typed[el.dataset.f] !== undefined && el.type != 'password') el.value = typed[el.dataset.f];
+	for (const el of root.querySelectorAll('[data-f]')) if (typed[el.dataset.f] !== undefined && el.type != 'password') { if (el.type == 'checkbox') el.checked = typed[el.dataset.f]; else el.value = typed[el.dataset.f]; }
 	root.querySelector('.m-side input')?.focus();
 }
 const field = (name) => root.querySelector(`[data-f="${name}"]`)?.value.trim() ?? '';
@@ -140,30 +146,46 @@ picker.addEventListener('change', () => {
 	if (file) run(async () => { await loadFrom(new Uint8Array(await file.arrayBuffer())); return ''; });
 });
 
+// THE TERMS OF USE (see the top): agreed to now, if they are not already (by the account, or on this visit); an account logged in keeps it
+let agreedNow = false;
+async function terms() {
+	if (core.termsAgreed(TERMS_VERSION)) return;
+	if (!agreedNow) { await showTerms(); agreedNow = true; }
+	if (core.loggedIn()) { try { await core.agreeTerms(TERMS_VERSION); } catch (e) { console.warn('menu: the terms not kept with the account', e); } }
+}
 function clicked(event) {
 	const el = event.target.closest('[data-act]');
 	if (!el || el.disabled) return;
+	if (el.dataset.act == 'terms') { event.preventDefault(); showTerms({ agree: false }); return; }
 	const [act, arg] = el.dataset.act.split(':');
 	if (act == 'side') { ui.side = arg || null; ui.err = ui.msg = ''; render(); if (arg == 'load' && core.loggedIn()) run(() => core.loadSlots().then(() => '')); return; }
 	if (act == 'new') newGame(arg);
 	else if (act == 'file') picker.click();
-	else if (act == 'login') { const email = field('email'), pass = password(); run(async () => { await core.logIn(email, pass); ui.side = (core.account.slots ?? []).some(Boolean) ? 'load' : null; return `Logged in as ${core.account.profile?.username}`; }); }
-	else if (act == 'signup') { const name = field('username'), email = field('email'), pass = password(); run(async () => { const r = await core.signUp(name, email, pass); ui.side = core.loggedIn() ? null : 'login'; return r; }); }
+	else if (act == 'login') { const email = field('email'), pass = password(); run(async () => { await core.logIn(email, pass); await terms(); ui.side = (core.account.slots ?? []).some(Boolean) ? 'load' : null; return `Logged in as ${core.account.profile?.username}`; }); }
+	else if (act == 'signup') {
+		if (!root.querySelector('[data-f="agree"]')?.checked) { ui.err = 'Tick the box to agree to the Terms of Use'; ui.msg = ''; render(); return; }
+		const name = field('username'), email = field('email'), pass = password(); run(async () => { const r = await core.signUp(name, email, pass, TERMS_VERSION); ui.side = core.loggedIn() ? null : 'login'; return r; }); }
 	else if (act == 'forgot') { const email = field('email'); run(() => core.sendReset(email)); }
 	else if (act == 'setPassword') { const pass = password(); run(async () => { const r = await core.setPassword(pass); ui.side = null; return r; }); }
 	else if (act == 'logout') run(async () => { await core.logOut(); ui.side = null; return 'Logged out'; });
 	else if (act == 'load') run(async () => { await loadFrom(await core.slotBytes(Number(arg))); return ''; });
 	else if (act == 'join') {
 		const code = field('code').toUpperCase(), name = field('name');
-		if (!/^[A-Z0-9]{5}$/.test(code)) { ui.err = 'A room code is 5 letters'; render(); return; }
+		if (!/^[A-Z0-9]{8}$/.test(code)) { ui.err = 'A room code is 8 letters'; render(); return; }
 		try { if (name) localStorage.setItem('huntName', name.slice(0, 20)); } catch (e) { /* */ }
 		start('Hunting', { join: code });
 	}
 }
 
 // THE MENU, shown: given back once something is chosen (see the top)
-export function startMenu() {
-	if (core.saveWaiting()) { showLoading('Loading the save'); return Promise.resolve({ mode: 'Hunting', loaded: true }); }
+export async function startMenu() {
+	if (core.saveWaiting()) {
+		hideLoading();
+		try { await core.emailLink(); } catch (e) { /* (offline) */ }
+		await terms();
+		showLoading('Loading the save');
+		return { mode: 'Hunting', loaded: true };
+	}
 	hideLoading();
 	root = document.createElement('div');
 	root.id = 'menu';
@@ -173,7 +195,9 @@ export function startMenu() {
 	core.onAccount(render);
 	render();
 	// (back from an email's link: logged in, or to set a new password)
+	// (and the terms agreed to, once it is known whether the account has: THE TERMS OF USE)
 	core.emailLink().then((kind) => { if (kind == 'recovery') ui.side = 'newPassword'; else if (kind == 'login') ui.msg = `Logged in as ${core.account.profile?.username}`; render(); })
-		.catch((e) => { ui.err = e.message || String(e); render(); });
+		.catch((e) => { ui.err = e.message || String(e); render(); })
+		.finally(() => terms());
 	return new Promise((resolve) => { chosen = resolve; });
 }

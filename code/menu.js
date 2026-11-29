@@ -24,9 +24,9 @@ const style = document.createElement('style');
 style.textContent = `
 #menu { position: fixed; inset: 0; z-index: 30; background: url(${PAPER}); color: ${INK}; font-family: ${HAND}; overflow: hidden; user-select: none; transition: opacity 0.4s; }
 #menu::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 160px rgba(60, 40, 22, 0.45); }
-#menu .m-title { position: absolute; left: 0; right: 0; top: 9vh; text-align: center; font-size: clamp(34px, 6vh, 60px); letter-spacing: 0.06em; filter: url(#charcoal); }
-#menu .m-sub { text-align: center; font-size: 15px; color: ${SOFT}; margin-top: 4px; letter-spacing: 0.04em; }
-#menu .m-list { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 1; }
+#menu .m-title { position: absolute; left: 0; right: 0; top: 9vh; text-align: center; font-size: clamp(38px, 7vh, 68px); font-weight: bold; letter-spacing: 0.06em; filter: url(#charcoal); }
+#menu .m-list { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 1; transition: left 0.3s; }
+#menu .m-list.m-aside { left: min(50%, calc(94vw - min(340px, 40vw) - 230px)); }
 #menu .m-item { font: inherit; font-size: clamp(20px, 3.4vh, 30px); color: ${INK}; background: none; border: none; padding: 2px 16px; cursor: pointer; position: relative; }
 #menu .m-item::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: 2px; height: 2px; background: ${INK}; transform: scaleX(0); transition: transform 0.25s; filter: url(#charcoal); }
 #menu .m-item:hover:not(:disabled)::after, #menu .m-item.m-on::after { transform: scaleX(1); }
@@ -48,7 +48,7 @@ style.textContent = `
 #menu .m-slot .m-when { font-size: 12px; color: ${SOFT}; }
 #menu .m-msg { margin-top: 12px; font-size: 14px; }
 #menu .m-err { margin-top: 12px; font-size: 14px; color: ${RED}; font-weight: bold; }
-@media (max-width: 760px) { #menu .m-side { left: 16px; right: 16px; width: auto; top: auto; bottom: 16px; } #menu .m-list { top: 40%; } }
+@media (max-width: 760px) { #menu .m-side { left: 16px; right: 16px; width: auto; top: auto; bottom: 16px; } #menu .m-list, #menu .m-list.m-aside { top: 40%; left: 50%; } }
 `;
 document.head.appendChild(style);
 
@@ -86,9 +86,9 @@ function render() {
 			<div><button class="m-btn" data-act="join" ${dis}>Join</button><button class="m-link" data-act="side:">Close</button></div>`;
 	}
 	const typed = Object.fromEntries([...root.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.value]));
-	root.innerHTML = `<div class="m-title">WebGPU Life<div class="m-sub">a world drawn in charcoal</div></div>
+	root.innerHTML = `<div class="m-title">Cosonio</div>
 		<div class="m-account">${account}</div>
-		<div class="m-list">
+		<div class="m-list ${side || ui.msg || ui.err ? 'm-aside' : ''}">
 			<button class="m-item" data-act="new:survival" ${dis}>New Survival</button>
 			<button class="m-item" data-act="new:observe" ${dis}>New Observation</button>
 			<button class="m-item" data-act="new:war" ${dis}>War Mode</button>
@@ -103,6 +103,7 @@ function render() {
 }
 const field = (name) => root.querySelector(`[data-f="${name}"]`)?.value.trim() ?? '';
 const password = () => root.querySelector('[data-f="password"]')?.value ?? '';
+// (what is typed read before the panel is written again for the wait: a password box is written again empty)
 async function run(work) {
 	ui.busy = true; ui.err = ''; ui.msg = ''; render();
 	try { ui.msg = (await work()) ?? ''; } catch (e) { ui.err = e.message || String(e); }
@@ -146,10 +147,10 @@ function clicked(event) {
 	if (act == 'side') { ui.side = arg || null; ui.err = ui.msg = ''; render(); if (arg == 'load' && core.loggedIn()) run(() => core.loadSlots().then(() => '')); return; }
 	if (act == 'new') newGame(arg);
 	else if (act == 'file') picker.click();
-	else if (act == 'login') run(async () => { await core.logIn(field('email'), password()); ui.side = (core.account.slots ?? []).some(Boolean) ? 'load' : null; return `Logged in as ${core.account.profile?.username}`; });
-	else if (act == 'signup') run(async () => { const r = await core.signUp(field('username'), field('email'), password()); ui.side = core.loggedIn() ? null : 'login'; return r; });
-	else if (act == 'forgot') run(() => core.sendReset(field('email')));
-	else if (act == 'setPassword') run(async () => { const r = await core.setPassword(password()); ui.side = null; return r; });
+	else if (act == 'login') { const email = field('email'), pass = password(); run(async () => { await core.logIn(email, pass); ui.side = (core.account.slots ?? []).some(Boolean) ? 'load' : null; return `Logged in as ${core.account.profile?.username}`; }); }
+	else if (act == 'signup') { const name = field('username'), email = field('email'), pass = password(); run(async () => { const r = await core.signUp(name, email, pass); ui.side = core.loggedIn() ? null : 'login'; return r; }); }
+	else if (act == 'forgot') { const email = field('email'); run(() => core.sendReset(email)); }
+	else if (act == 'setPassword') { const pass = password(); run(async () => { const r = await core.setPassword(pass); ui.side = null; return r; }); }
 	else if (act == 'logout') run(async () => { await core.logOut(); ui.side = null; return 'Logged out'; });
 	else if (act == 'load') run(async () => { await loadFrom(await core.slotBytes(Number(arg))); return ''; });
 	else if (act == 'join') {

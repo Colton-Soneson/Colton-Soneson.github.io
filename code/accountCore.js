@@ -2,7 +2,7 @@
 	THE ACCOUNTS AND THE SAVE SLOTS, the calls (the main menu's, menu.js, before any of the game is loaded; and the game's, accounts.js: the
 	journal's Saves page): a player signs up with a username, an email and a password, logs in with the email and the password, and has
 	SLOTS save slots kept on the site's own database (Supabase: its Auth for the accounts, its Data API for the saves table,
-	supabase/schema.sql), each slot the game's save file (saveGame.js: the same as the one downloaded) and what the slot shows of it (a
+	supabase/schema.sql), each slot the game's save (saveGame.js: packed) and what the slot shows of it (a
 	name, the day). Nothing here imports the game: it is all fetch, so the menu can use it with nothing else loaded.
 	THE SESSION is kept in the browser (SESSION_KEY), renewed with its refresh token before it runs out, so a player stays logged in.
 	The links in the emails (confirming the account, a new password) come back to this page with the session in the address (#): taken
@@ -11,8 +11,8 @@
 	in agrees once (again only when they change: their version); signing up agrees to them.
 	THE KEY here (KEY) is the project's publishable key: made to be in a web page. What anyone can do with it is only what the database's
 	rules let them (row level security: a player their own profile and saves, and nothing else).
-	LOADING A SAVE (startSave): the save file read (its FORMAT, its version, gzipped JSON: as saveGame.js writes it) and put where the
-	settings take it from as the game loads (settings.js: SAVE_LOADING, the same name).
+	LOADING A SAVE (readSave, startSave): a slot's save read (as saveGame.js packs it: FORMAT, its version, gzipped JSON) and put where the
+	settings take it from as the game loads (settings.js: SAVE_LOADING, the same name). There are no save files: saves are kept on accounts.
 */
 const URL_BASE = 'https://ejbbykxdbfcwaeyaigto.supabase.co';
 const KEY = 'sb_publishable_j4Z5X3fGAgkjn_yNH2zaYg_R7S2d5iY';
@@ -21,7 +21,7 @@ const SESSION_KEY = 'huntAccountSession';
 const RENEW = 60;					// seconds before the session runs out it is renewed
 const SAVE_LOADING = 'survivalSaveLoading';		// (settings.js's)
 const FORMAT = [0x48, 0x53, 0x56, 0x31];		// (saveGame.js's: 'HSV1')
-
+const PACKED_VERSION = 1;						// (saveGame.js's VERSION)
 export const account = { session: null, profile: null, slots: null };	// slots: [{ slot, name, day, updated_at } or null] ×SLOTS, null while not known
 const listeners = [];
 // told whenever the account or its slots change: fn()
@@ -74,7 +74,7 @@ const NAME_RULE = /^[A-Za-z0-9_]{3,20}$/;
 const back = () => location.origin + location.pathname;
 export async function signUp(username, email, password, termsVersion = 0) {
 	if (!NAME_RULE.test(username)) throw new Error('A username is 3 to 20 letters, numbers or _');
-	if (password.length < 6) throw new Error('A password is 6 characters at the least');
+	if (password.length < 8) throw new Error('A password is 8 characters at the least');
 	if (await call('/rest/v1/rpc/username_taken', { method: 'POST', body: { name: username }, auth: false })) throw new Error('That username is taken');
 	const r = await call(`/auth/v1/signup?redirect_to=${encodeURIComponent(back())}`, { method: 'POST', body: { email, password, data: { username, terms_version: termsVersion, terms_accepted_at: new Date().toISOString() } }, auth: false });
 	// (confirming the email first, if the project asks for it: no session until the link in it is followed)
@@ -96,7 +96,7 @@ export async function sendReset(email) {
 	return `If ${email} has an account, an email is on its way with a link to set a new password`;
 }
 export async function setPassword(password) {
-	if (password.length < 6) throw new Error('A password is 6 characters at the least');
+	if (password.length < 8) throw new Error('A password is 8 characters at the least');
 	await call('/auth/v1/user', { method: 'PUT', body: { password } });
 	return 'Password changed';
 }
@@ -129,12 +129,18 @@ export async function clearSlot(slot) {
 	return `Slot ${slot} cleared`;
 }
 
-// LOADING A SAVE (see the top): the file's bytes read, and put where the game takes it from as it loads. false: not a save file
+// LOADING A SAVE (see the top): a slot's bytes read, or an error saying why not
 async function through(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
-export async function startSave(bytes) {
-	if (bytes.length < 8 || FORMAT.some((b, k) => bytes[k] != b)) throw new Error('That is not a save file');
+export async function readSave(bytes) {
+	if (bytes.length < 8 || FORMAT.some((b, k) => bytes[k] != b)) throw new Error('That is not a save');
+	const version = new DataView(bytes.buffer, bytes.byteOffset).getUint16(4, true);
+	if (version > PACKED_VERSION) throw new Error('That save is from a newer version of the game');
 	const save = JSON.parse(new TextDecoder().decode(await through(bytes.subarray(8), new DecompressionStream('gzip'))));
-	if (!save || typeof save != 'object' || !save.world || !save.stored) throw new Error('That save file is damaged');
+	if (!save || typeof save != 'object' || !save.world || !save.stored || typeof save.stored != 'object') throw new Error('That save is damaged');
+	return save;
+}
+export async function startSave(bytes) {
+	const save = await readSave(bytes);
 	sessionStorage.setItem(SAVE_LOADING, JSON.stringify(save));
 	return save;
 }

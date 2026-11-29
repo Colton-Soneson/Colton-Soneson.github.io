@@ -442,7 +442,7 @@ export function updateRotatingCubePass() {
 	war.warUpdate();				//(and in the War game mode, the two towns' forces put out, and the townsfolk at it)
 	townEconomy.economyUpdate();	//(and in the Survival mode, the towns' taxes, budgets, forces and people)
 	survivalWar.survivalWarUpdate();	//(and its wars between the towns' nations)
-	saveGame.savesUpdate();			//(a save file being loaded: what is not kept in the browser put back once the world is made)
+	saveGame.savesUpdate();			//(a save being loaded: what is not kept in the browser put back once the world is made)
 	profiler.cpuMark('NPCs: Riders');
 	npcRiders.ridersUpdate(npcSeconds);
 	carts.cartsUpdate(npcSeconds);		//(the trading carts, their guards being riders)

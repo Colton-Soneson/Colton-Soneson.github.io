@@ -80,7 +80,7 @@ function makeFixed() {
 	for (const here of terrain.landsHere()) cachesOf(here.land, here.key);
 }
 // (in a world of tiles, terrain.js: each tile of land's own, its number 'w' and the tile and its place; the home tile's as the one land's.
-//		A tile gone, what was in its caches kept for when it comes again, and in the save file)
+//		A tile gone, what was in its caches kept for when it comes again, and in the save)
 const cacheMemory = new Map();		// a cache's id -> { items, restockAt }, while its tile is not here
 function cachesOf(land, tile) {
 	const m = metre(), name = tile == 'land' || tile == '0,0' ? 'w' : 'w:' + tile + ':';
@@ -242,7 +242,7 @@ export function addCartChest(id, at, items, kind = 'cartChest') {
 export const removeContainer = (id) => remove(id);
 export const chestsSave = () => [...containers.values()].filter((c) => c.kind == 'chest' || c.kind == 'chestBig').map(shareOf);
 export function chestsLoad(list) { for (const c of list ?? []) if (Array.isArray(c.at)) add({ id: c.id, kind: c.kind, at: c.at.map(Number), items: c.items ?? [], grid: c.grid, until: -1, yaw: Number(c.yaw) || 0 }); }
-// THE SAVE FILE's (saveGame.js): every container but the cabins' chests (cabins.js keeps them) and the soldiers' bodies (gone soon anyway):
+// THE SAVE's (saveGame.js): every container but the cabins' chests (cabins.js keeps them) and the soldiers' bodies (gone soon anyway):
 //		the caches only for what is in them now, and when they fill again
 export function lootRecord() {
 	const out = [];

@@ -7,8 +7,8 @@ import * as core from './accountCore.js'
 /*
 	THE SAVES PAGE of the journal (inventoryUI.js: its Saves tab, top right): the player's account's SLOTS (accountCore.js: kept on the
 	site, logged in from the main menu, menu.js), each to save the game into (over what is there: its name asked for), to load (the page
-	loaded again with it, as a save file is: saveGame.js), or to clear; and on this computer, the game saved to a file (downloaded) or
-	loaded from one, and back out to the main menu. Written as the rest of the journal is (charcoal on paper: journalUI.js's styles).
+	loaded again with it: saveGame.js), or to clear; and back out to the main menu. Saves are kept on accounts only (there are no save
+	files). Written as the rest of the journal is (charcoal on paper: journalUI.js's styles).
 	What it is doing is written under it (said).
 */
 let said = { text: '', bad: false }, busy = false, asked = false;
@@ -46,7 +46,7 @@ export function journalHtml(html) {
 	if (A.session && !asked) { asked = true; run(() => core.loadSlots().then(() => '')); }
 	let left;
 	if (!A.session) {
-		left = `<div style="max-width:380px; line-height:1.6;">Not logged in. Log in from the main menu (top right) to keep three saves on the site, and load them from anywhere.<br><br>You can still save to a file on this computer (right).</div>`;
+		left = `<div style="max-width:380px; line-height:1.6;">Not logged in. Saves are kept on your account: log in (or sign up) from the main menu, top right, to keep three of them, and load them from anywhere.</div>`;
 	} else {
 		const rows = (A.slots ?? Array(core.SLOTS).fill(undefined)).map((s, k) => {
 			const n = k + 1;
@@ -57,9 +57,7 @@ export function journalHtml(html) {
 		}).join('');
 		left = `<div class="jr-need" style="margin-bottom:6px;">Logged in as <b>${html(A.profile?.username ?? A.session.user.email)}</b></div>${rows}`;
 	}
-	const right = `<div style="margin:6px 0;"><button class="jr-btn" data-acct="download" ${survival ? '' : 'disabled'}>Save to a file</button></div>
-		<div style="margin:6px 0;"><button class="jr-btn" data-acct="upload">Load from a file</button></div>
-		<div style="margin:18px 0 6px;"><button class="jr-btn" data-acct="menu">Quit to the main menu</button></div>
+	const right = `<div style="margin:6px 0;"><button class="jr-btn" data-acct="menu">Quit to the main menu</button></div>
 		${said.text ? `<div style="margin-top:10px; max-width:280px; ${said.bad ? 'color:#7a2a18; font-weight:bold;' : ''}">${html(said.text)}</div>` : ''}`;
 	return { left, right };
 }
@@ -70,8 +68,6 @@ export function act(value) {
 	if (what == 'save') { if (!core.account.slots?.[slot - 1] || confirm(`Save over slot ${slot}?`)) run(() => saveTo(slot)); }
 	else if (what == 'load') { if (confirm(`Load slot ${slot}? What is not saved of this game is lost`)) run(() => loadFrom(slot)); }
 	else if (what == 'clear') { if (confirm(`Clear slot ${slot}?`)) run(() => core.clearSlot(slot)); }
-	else if (what == 'download') run(async () => { await saveGame.saveGame(); return 'Saved to a file (in your downloads)'; });
-	else if (what == 'upload') saveGame.chooseFile();
 	else if (what == 'menu') { if (confirm('Back to the main menu? What is not saved of this game is lost')) location.reload(); }
 }
 // (the page shown again: its slots asked for again)

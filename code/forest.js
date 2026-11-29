@@ -570,7 +570,7 @@ export function treesAround(x, z, reach, each) {
 		}
 	}
 }
-// THE TREES BROUGHT DOWN (the save file's: saveGame.js): where each was, the host's, the last FELLED_KEPT of them. The forest is planted
+// THE TREES BROUGHT DOWN (the save's: saveGame.js): where each was, the host's, the last FELLED_KEPT of them. The forest is planted
 //		from its seed again with the world, so these are what the players did to it: put back, each takes the tree that stands nearest there
 const FELLED_KEPT = 4000;
 let felled = [];

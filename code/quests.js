@@ -20,7 +20,7 @@ import { seededRandom } from './terrainGenerator.js'
 	Either way the town thinks the better of the player for it (townOpinion.js: doneWorth, of what it paid; a carry, both towns).
 	What a trade of a town has on offer is drawn by lot for the town, the trade and the day (the world's clock: one world clock), the same all
 	day and for everyone: as many as the town thinks well enough of the player for (townOpinion.js: questsOffered), and not one already
-	taken or done today. A player has MOST at once, kept in the browser (SAVED, by the land's seed) and so in the save file. In a game each
+	taken or done today. A player has MOST at once, kept in the browser (SAVED, by the land's seed) and so in the save. In a game each
 	player's are their own: what a quest pays a town's treasury, a joiner tells the host of (questPaid)
 */
 const MOST = 6;
@@ -178,5 +178,5 @@ export function journalHtml(html) {
 		return `<div style="padding:5px 0; border-bottom:1px solid rgba(43,37,32,0.18); max-width:460px;"><div>${what}, ${where}</div><div style="font-size:11px; color:rgba(43,37,32,0.62);">${html(q.why)} · pays ${dollars(q.reward)} · <span data-quest-drop="${html(q.id)}" style="text-decoration:underline; cursor:pointer;">give it up</span></div></div>`;
 	}).join('');
 }
-// (the save file's) the browser's record of them
+// (the save's) the browser's record of them
 export const questsRecord = () => { load(); return { key: savedKey(), text: JSON.stringify({ active: state.active, done: state.done }) }; };

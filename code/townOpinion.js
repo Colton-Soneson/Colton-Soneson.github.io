@@ -20,7 +20,7 @@ import * as inventory from './inventory.js'
 	WHAT IT CHANGES: what its shops ask and pay (priceFactor, sellFactor: PRICES), how much work there is for the player (questsOffered), and
 	under HOSTILE its horsemen ride at the player on sight (npcs.js: hostileTo, by the group's town).
 	IN A GAME the host keeps everyone's by name, as the bank keeps the money (shops.js): what a joiner does is sent to it (opinionDo,
-	opinionGive), it tells the joiner where it stands (opinionIs), and it keeps them in its browser (SAVED) and so in the save file
+	opinionGive), it tells the joiner where it stands (opinionIs), and it keeps them in its browser (SAVED) and so in the save
 */
 const START = 0.5;
 const WRONGS = { kill: 0.2, rider: 0.12, hurt: 0.04, steal: 0.05, stealPer: 0.004 };	// stealPer: more for each dollar it was worth
@@ -148,7 +148,7 @@ export function journalHtml(html) {
 	return { towns: rows, wars: warRows };
 }
 
-// (the save file's: saveGame.js) the browser's record of them
+// (the save's: saveGame.js) the browser's record of them
 export const opinionRecord = () => { load(); return { key: savedKey(), text: JSON.stringify(Object.fromEntries([...store].map(([n, m]) => [n, Object.fromEntries(m)]))) }; };
 // (for testing) a player's standing with every town, by name (the host's)
 export const opinionsForTest = (name = null) => { load(); return Object.fromEntries(store.get(name ?? myName()) ?? new Map()); };

@@ -84,7 +84,7 @@ const changed = () => changeListeners.forEach((fn) => fn());
 function cleanSlots(raw, slots) { return Object.fromEntries(Object.keys(slots).map((s) => [s, cleanItem(raw?.[s]) ?? null])); }
 const tentFrom = (h) => ({ id: h.id, at: h.at.map(Number), yaw: Number(h.yaw) || 0, slots: cleanSlots(h.slots, TENT_SLOTS), water: Number(h.water) || 0,
 	stove: { fuel: Number(h.stove?.fuel) || 0, since: Number(h.stove?.since) || clock(), lit: !!h.stove?.lit } });
-// (the save file's: saveGame.js)
+// (the save's: saveGame.js)
 export const campRecord = () => [...tents.values()].map((t) => shareOf('tent', t));
 export function campAdopt(list) { tents.clear(); for (const h of list ?? []) if (h?.id && Array.isArray(h.at)) tents.set(String(h.id), tentFrom(h)); changed(); }
 survivalNet.on('campIs', (m) => {

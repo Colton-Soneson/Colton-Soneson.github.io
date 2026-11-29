@@ -39,7 +39,7 @@ const clock = () => atmosphere.sunCycles;
 let builtFor = null, veins = [], mushrooms = [];
 export const miningStats = { veins: 0, mushrooms: 0, ore: 0, rock: 0, stones: 0, picked: 0 };
 // (in a world of tiles, terrain.js: each tile of land's own, numbered by its tile and its place, the home tile's as the one land's. A tile
-//		gone, what was taken from its veins and its mushrooms kept for when it comes again, and in the save file)
+//		gone, what was taken from its veins and its mushrooms kept for when it comes again, and in the save)
 const veinById = new Map(), mushroomById = new Map();
 const minedMemory = new Map();		// a vein's id -> ore left, or a mushroom's ('m' and its id) -> when it is back, while its tile is not here
 function build() {
@@ -211,7 +211,7 @@ hunting.addPrompt(() => {
 const shareOf = () => ({ veins: veins.filter((v) => v.ore < SIZES[v.size].ore).map((v) => [v.id, v.ore]), gone: mushrooms.filter((s) => !mushroomUp(s)).map((s) => s.id) });
 let toTell = 0;
 function told() { toTell = 0.5; }
-// (the save file's: saveGame.js): the veins worked, and the mushrooms picked (when they come back)
+// (the save's: saveGame.js): the veins worked, and the mushrooms picked (when they come back)
 export const miningRecord = () => ({ veins: [...veins.filter((v) => v.ore < SIZES[v.size].ore).map((v) => [v.id, v.ore]), ...[...minedMemory].filter(([id]) => !String(id).startsWith('m')).map(([id, ore]) => [id, ore])],
 	mushrooms: [...mushrooms.filter((s) => !mushroomUp(s)).map((s) => [s.id, s.backAt]), ...[...minedMemory].filter(([id]) => String(id).startsWith('m')).map(([id, at]) => [String(id).slice(1), at])] });
 // (the host's: the veins and mushrooms a joiner away has kept, for the save, net.js; and a joiner's, of the tiles it is away on)

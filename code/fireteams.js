@@ -37,7 +37,7 @@ import { owned, setOwnedValue } from './owned.js'
 		retreat			back to the player at a gallop, after no one, until it is about them again (REGROUP), then firing at will
 		The schooner (a water team) sails at the nearest of the player's foes on the water, or where the player looks (charge), lies where
 		she is (hold), or comes back to the player (retreat).
-	Kept with what the player owns (owned.js: horsemen, teamOf, formations), so in the save file. Only where the people are run (alone, or
+	Kept with what the player owns (owned.js: horsemen, teamOf, formations), so in the save. Only where the people are run (alone, or
 	the host: npcs.runsHere).
 */
 export const TEAMS = 4;

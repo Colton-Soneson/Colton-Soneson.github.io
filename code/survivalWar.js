@@ -676,7 +676,7 @@ export function hallAct(act, k) {
 	if (act == 'sw:peace') peaceMine();
 }
 
-// (the save file's: saveGame.js) the wars on, and when the last was over; put back, each musters again
+// (the save's: saveGame.js) the wars on, and when the last was over; put back, each musters again
 export const warsRecord = () => ({ wars: active().map((w) => ({ id: w.id, attacker: w.attacker, defender: w.defender, target: w.target, staging: w.staging, began: w.began })), lastEnded, nextId });
 export function warsAdopt(r) {
 	for (const u of units) takeAway(u);

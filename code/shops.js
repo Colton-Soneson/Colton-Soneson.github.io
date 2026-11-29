@@ -110,7 +110,7 @@ hunting.addPrompt(() => { const person = traderInView(); return person ? { name:
 const accounts = new Map();		// name -> { cents, day }
 try { for (const [name, a] of Object.entries(JSON.parse(localStorage.getItem(SAVED) ?? '{}'))) accounts.set(name, { cents: Math.max(0, Math.floor(a.cents) || 0), day: Number(a.day) || 0 }); } catch (e) { /* (none) */ }
 const keep = () => { try { localStorage.setItem(SAVED, JSON.stringify(Object.fromEntries(accounts))); } catch (e) { /* */ } };
-// (the save file's: saveGame.js, as it is kept here: on a joiner, its own account as the host last said it)
+// (the save's: saveGame.js, as it is kept here: on a joiner, its own account as the host last said it)
 export const bankRecord = () => ({ key: SAVED, text: JSON.stringify(survivalNet.authority() ? Object.fromEntries(accounts) : { [myName()]: { cents: bank.cents ?? 0, day: Math.floor(atmosphere.sunCycles) } }) });
 const today = () => Math.floor(atmosphere.sunCycles);
 const myName = () => { try { return localStorage.getItem('huntName') || 'me'; } catch (e) { return 'me'; } };

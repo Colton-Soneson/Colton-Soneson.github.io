@@ -692,7 +692,7 @@ function save() {
 	if (!survivalNet.authority()) return;
 	try { localStorage.setItem(savedKey(), everything()); } catch (e) { /* */ }
 }
-// (the save file's: saveGame.js, as it is kept here)
+// (the save's: saveGame.js, as it is kept here)
 export const cabinsRecord = () => ({ key: savedKey(), text: everything() });
 function load() {
 	if (loadedFor === savedKey() || !terrain.land) return;

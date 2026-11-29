@@ -60,7 +60,7 @@ export function take(t, dollars) {
 	told();
 	return true;
 }
-// (the save file's: survivalSave.js)
+// (the save's: survivalSave.js)
 export const treasuryRecord = () => { load(); return { key: savedKey(), text: JSON.stringify(Object.fromEntries(accounts)) }; };
 export function treasuryAdopt(list) {
 	accounts.clear();

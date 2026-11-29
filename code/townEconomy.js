@@ -374,7 +374,7 @@ function save() {
 	try { localStorage.setItem(savedKey(), JSON.stringify(everything())); } catch (e) { /* */ }
 	listeners.forEach((fn) => fn());
 }
-// (the save file's: survivalSave.js)
+// (the save's: survivalSave.js)
 export function economyRecord() { load(); return { key: savedKey(), text: JSON.stringify(everything()) }; }
 export function economyAdopt(state) { adopt(state?.list); loadedFor = savedKey(); deadShown = ''; save(); }
 

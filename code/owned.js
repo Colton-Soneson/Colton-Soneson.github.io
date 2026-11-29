@@ -12,7 +12,7 @@ import * as npcs from './npcs.js'
 import { VESSELS } from './vessels.js'
 
 /*
-	WHAT THE PLAYER OWNS (the Survival mode's): a vehicle bought is theirs for good (OWNED: kept in the browser, and in the save file:
+	WHAT THE PLAYER OWNS (the Survival mode's): a vehicle bought is theirs for good (OWNED: kept in the browser, and in the save:
 	saveGame.js), and brought out with the wheel (T: its Vehicles, survival.js setGarageChoice) wherever they are. One of each out at a
 	time: brought out again, the one out before is put away.
 		the schooner	bought from a sea captain (shops.js: THE HARBOUR), and launched at his town's dock. From the wheel: on the water the
@@ -35,7 +35,7 @@ if (!Array.isArray(owned.formations)) owned.formations = [];
 if (!Array.isArray(owned.footmen)) owned.footmen = [];
 owned.footmen = owned.footmen.filter((k) => ['rifleman', 'raider', 'sniper'].includes(k)).slice(0, 12);
 const keep = () => { try { localStorage.setItem(SAVED, JSON.stringify(owned)); } catch (e) { /* (nowhere to keep it) */ } };
-// (the save file's: saveGame.js, as it is kept here)
+// (the save's: saveGame.js, as it is kept here)
 export const ownedRecord = () => ({ key: SAVED, text: JSON.stringify(owned) });
 const ownedListeners = [];
 export function onOwnedChange(fn) { ownedListeners.push(fn); }

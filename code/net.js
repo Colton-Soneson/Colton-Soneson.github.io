@@ -481,7 +481,7 @@ discgolf.setNameLookup((id) => role == 'host' || role == 'joined' ? nameOf(id) :
 // (and, with the panels hidden, said in the middle of the screen: joining from the main menu, menu.js)
 const say = (status) => { netStats.status = status; refreshPanel(); if (status && !guiShown.on) help.toast(status, 4); };
 
-// (the save file's: saveGame.js) the world's settings, as a joiner would be given them
+// (the save's: saveGame.js) the world's settings, as a joiner would be given them
 export const worldSettings = () => worldNow();
 function worldNow() {
 	const world = {};

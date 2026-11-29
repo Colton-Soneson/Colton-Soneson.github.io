@@ -1,7 +1,7 @@
 import { INK, SOFT, FAINT, RED, HAND, PAPER } from './charcoal.js'
 import { hideLoading, showLoading } from './loading.js'
 import * as core from './accountCore.js'
-import { showTerms, TERMS_VERSION } from './terms.js'
+import { showTerms, showPrivacy, TERMS_VERSION } from './terms.js'
 
 /*
 	THE MAIN MENU: the first thing on the page, before any of the game is loaded (main.js loads it once something is chosen here). Charcoal
@@ -12,11 +12,12 @@ import { showTerms, TERMS_VERSION } from './terms.js'
 		War Mode			the War game mode ('War': war.js)
 		Horde Mode			the Horde ('Horde': horde.js)
 		Load Save			the account's save slots (accountCore.js), on the right: one clicked is loaded. Struck out until logged in with
-							one; and a save file from this computer, under it
+							one (saves are kept on accounts only: there are no save files)
 		Join Game			a room code (and a name to go by), on the right: the Survival mode, joined to the game with that code (net.js)
 	THE ACCOUNT, top right: log in, sign up, a new password, log out. Logging in looks for the account's saves.
 	THE TERMS OF USE (terms.js): agreed to before anything can be played, on every visit while not logged in; an account agrees once (kept
-	with it: accountCore.js), and signing up agrees to them (its box ticked). Read at any time from the foot of the menu.
+	with it: accountCore.js), and signing up agrees to them (its box ticked). Read at any time from the foot of the menu. THE PRIVACY POLICY
+	(terms.js) from the icon in the bottom right corner.
 	What is chosen is given back to main.js ({ mode, join }) and the loading screen comes back (loading.js). A save already waiting (the game
 	loaded one: the page loaded again with it, saveGame.js) goes straight on, with no menu.
 */
@@ -34,6 +35,8 @@ style.textContent = `
 #menu .m-item::after { content: ""; position: absolute; left: 14%; right: 14%; bottom: 2px; height: 2px; background: ${INK}; transform: scaleX(0); transition: transform 0.25s; filter: url(#charcoal); }
 #menu .m-item:hover:not(:disabled)::after, #menu .m-item.m-on::after { transform: scaleX(1); }
 #menu .m-item:disabled { color: ${SOFT}; cursor: default; text-decoration: line-through; text-decoration-thickness: 2px; }
+#menu .m-corner { position: absolute; right: 18px; bottom: 14px; z-index: 2; display: flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; color: ${INK}; background: rgba(240, 232, 212, 0.55); border: 1.6px solid ${INK}; border-radius: 14px 12px 15px 11px; padding: 4px 10px 4px 6px; cursor: pointer; filter: url(#charcoal); }
+#menu .m-corner:hover { background: rgba(43, 37, 32, 0.12); }
 #menu .m-small { font: inherit; font-size: 13px; color: ${SOFT}; background: none; border: none; cursor: pointer; text-decoration: underline; margin-top: 4px; }
 #menu .m-account { position: absolute; top: 18px; right: 26px; font-size: 15px; text-align: right; z-index: 2; }
 #menu .m-account button { font: inherit; color: ${INK}; background: none; border: none; cursor: pointer; text-decoration: underline; padding: 0 0 0 12px; }
@@ -72,7 +75,7 @@ function render() {
 		<div><button class="m-btn" data-act="login" ${dis}>Log in</button><button class="m-link" data-act="side:forgot">Forgot password</button><button class="m-link" data-act="side:signup">Sign up</button></div>`;
 	else if (ui.side == 'signup') side = `<h3>Sign up</h3><div class="m-when" style="font-size:13px; color:${SOFT};">Three saves kept on the site, to load from anywhere</div>
 		<label>Username</label><input data-f="username" autocomplete="username" maxlength="20"><label>Email</label><input data-f="email" type="email" autocomplete="email"><label>Password</label><input data-f="password" type="password" autocomplete="new-password">
-		<label style="display:flex; gap:8px; align-items:flex-start; color:${INK}; font-size:13px; margin-top:10px;"><input data-f="agree" type="checkbox" style="width:auto; margin-top:3px;"><span>I agree to the <a href="#" data-act="terms" style="color:${INK};">Terms of Use</a></span></label>
+		<label style="display:flex; gap:8px; align-items:flex-start; color:${INK}; font-size:13px; margin-top:10px;"><input data-f="agree" type="checkbox" style="width:auto; margin-top:3px;"><span>I agree to the <a href="#" data-act="terms" style="color:${INK};">Terms of Use</a>, and have read the <a href="#" data-act="privacy" style="color:${INK};">Privacy Policy</a></span></label>
 		<div><button class="m-btn" data-act="signup" ${dis}>Sign up</button><button class="m-link" data-act="side:login">I have an account</button></div>`;
 	else if (ui.side == 'forgot') side = `<h3>A new password</h3><label>Email</label><input data-f="email" type="email" autocomplete="email">
 		<div><button class="m-btn" data-act="forgot" ${dis}>Email me a link</button><button class="m-link" data-act="side:login">Back</button></div>`;
@@ -100,9 +103,9 @@ function render() {
 			<button class="m-item" data-act="new:horde" ${dis}>Horde Mode</button>
 			<button class="m-item ${ui.side == 'load' ? 'm-on' : ''}" data-act="side:load" ${saves && !ui.busy ? '' : 'disabled'} title="${A.session ? (saves ? '' : 'No saves on your account yet') : 'Log in to load your saves'}">Load Save</button>
 			<button class="m-item ${ui.side == 'join' ? 'm-on' : ''}" data-act="side:join" ${dis}>Join Game</button>
-			<button class="m-small" data-act="file">or open a save file from this computer</button>
 		</div>
 		<button class="m-small" data-act="terms" style="position:absolute; left:50%; bottom:14px; transform:translateX(-50%);">Terms of Use</button>
+		<button class="m-corner" data-act="privacy" title="Privacy Policy"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2.5 L20 5.5 V11.5 C20 16.5 16.5 20 12 21.5 C7.5 20 4 16.5 4 11.5 V5.5 Z" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><rect x="8.8" y="10.5" width="6.4" height="5.2" rx="0.8" fill="${INK}"/><path d="M10 10.5 V9 a2 2 0 0 1 4 0 V10.5" fill="none" stroke="${INK}" stroke-width="1.6"/></svg><span>Privacy</span></button>
 		${side || ui.msg || ui.err ? `<div class="m-side">${side}${ui.msg ? `<div class="m-msg">${html(ui.msg)}</div>` : ''}${ui.err ? `<div class="m-err">${html(ui.err)}</div>` : ''}</div>` : ''}`;
 	for (const el of root.querySelectorAll('[data-f]')) if (typed[el.dataset.f] !== undefined && el.type != 'password') { if (el.type == 'checkbox') el.checked = typed[el.dataset.f]; else el.value = typed[el.dataset.f]; }
 	root.querySelector('.m-side input')?.focus();
@@ -136,16 +139,6 @@ async function loadFrom(bytes) {
 	await core.startSave(bytes);
 	start('Hunting', { loaded: true });
 }
-const picker = document.createElement('input');
-picker.type = 'file';
-picker.accept = '.huntsave';
-picker.style.display = 'none';
-picker.addEventListener('change', () => {
-	const file = picker.files?.[0];
-	picker.value = '';
-	if (file) run(async () => { await loadFrom(new Uint8Array(await file.arrayBuffer())); return ''; });
-});
-
 // THE TERMS OF USE (see the top): agreed to now, if they are not already (by the account, or on this visit); an account logged in keeps it
 let agreedNow = false;
 async function terms() {
@@ -157,10 +150,10 @@ function clicked(event) {
 	const el = event.target.closest('[data-act]');
 	if (!el || el.disabled) return;
 	if (el.dataset.act == 'terms') { event.preventDefault(); showTerms({ agree: false }); return; }
+	if (el.dataset.act == 'privacy') { event.preventDefault(); showPrivacy(); return; }
 	const [act, arg] = el.dataset.act.split(':');
 	if (act == 'side') { ui.side = arg || null; ui.err = ui.msg = ''; render(); if (arg == 'load' && core.loggedIn()) run(() => core.loadSlots().then(() => '')); return; }
 	if (act == 'new') newGame(arg);
-	else if (act == 'file') picker.click();
 	else if (act == 'login') { const email = field('email'), pass = password(); run(async () => { await core.logIn(email, pass); await terms(); ui.side = (core.account.slots ?? []).some(Boolean) ? 'load' : null; return `Logged in as ${core.account.profile?.username}`; }); }
 	else if (act == 'signup') {
 		if (!root.querySelector('[data-f="agree"]')?.checked) { ui.err = 'Tick the box to agree to the Terms of Use'; ui.msg = ''; render(); return; }

@@ -196,7 +196,7 @@ let builtFor = null;		// the land it was made for
 const HOUSE_SLOT = 1000;
 let rebuildSoon = false;
 const byNumber = new Map();		// a house's number -> it
-const remembered = new Map();	// a house's number -> its damage, if it is hurt: kept while its tile is not here (and in the save file)
+const remembered = new Map();	// a house's number -> its damage, if it is hurt: kept while its tile is not here (and in the save)
 const houseNumbered = (i) => byNumber.get(Number(i));
 //		(or a fire tower: its boxes are made with the towns')
 const hasTower = (keys) => terrain.tilesLoaded().some((t) => keys.includes(t.key) && t.land?.fireTowers?.length) || keys.some((k) => towersOf.has(k));
@@ -572,7 +572,7 @@ export function blast(at, round) {
 export function harmHouse(h, amount) { if (amount > 0 && h.damage < 1) setDamage(h, Math.min(h.damage + amount, 1)); }
 // mended by so much (0 to 1), if it is still standing
 export function mendHouse(h, amount) { if (h.damage > 0 && h.damage < 1) setDamage(h, Math.max(h.damage - amount, 0)); }
-// (the save file's: saveGame.js) every house's damage that is not whole, and each put back as it was (one down: its heap, quietly)
+// (the save's: saveGame.js) every house's damage that is not whole, and each put back as it was (one down: its heap, quietly)
 export const housesRecord = () => [...remembered].map(([index, d]) => [index, Math.round(d * 1000) / 1000]);
 export const housesReady = () => houses.length > 0;
 export function housesAdopt(list) {

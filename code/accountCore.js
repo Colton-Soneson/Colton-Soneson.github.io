@@ -109,6 +109,15 @@ export async function agreeTerms(version) {
 	told();
 }
 
+// THE OPTIONS (options.js): kept with the account, in its own metadata as the terms are (no table of their own). Read from the session
+//		(fetched fresh from the account on each visit: emailLink); put, merged in with the rest of the metadata
+export const accountOptions = () => account.session?.user.meta?.options ?? null;
+export async function putOptions(options) {
+	if (!account.session) return;
+	const user = await call('/auth/v1/user', { method: 'PUT', body: { data: { options } } });
+	keep({ ...account.session, user });
+}
+
 // THE SLOTS
 const toBase64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
@@ -152,7 +161,11 @@ try { keep(JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')); } catch (e)
 export async function emailLink() {
 	const hash = new URLSearchParams(location.hash.slice(1));
 	if (hash.get('error_description')) { history.replaceState(null, '', location.pathname + location.search); throw new Error(hash.get('error_description')); }
-	if (!hash.get('access_token')) { if (account.session) { await fresh(); if (account.session) { try { await whoAmI(); await loadSlots(); } catch (e) { /* (offline) */ } } } return null; }
+	if (!hash.get('access_token')) {
+		// (the account's metadata fetched fresh: its options may have been changed on another machine)
+		if (account.session) { await fresh(); if (account.session) { try { const user = await call('/auth/v1/user'); keep({ ...account.session, user }); await whoAmI(); await loadSlots(); } catch (e) { /* (offline) */ } } }
+		return null;
+	}
 	keep({ access_token: hash.get('access_token'), refresh_token: hash.get('refresh_token'), expires_in: Number(hash.get('expires_in')) || 3600, user: null });
 	history.replaceState(null, '', location.pathname + location.search);
 	try { const user = await call('/auth/v1/user'); keep({ ...account.session, user }); await whoAmI(); await loadSlots(); } catch (e) { keep(null); throw e; }

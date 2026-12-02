@@ -10,13 +10,14 @@ import * as hearing from './hearing.js'
 import { ITEMS } from './items.js'
 import * as inventory from './inventory.js'
 import * as survival from './survival.js'
+import * as terrain from './terrain.js'
 
 /*
 	WHAT IS WRONG WITH THE WALKER, in the Survival mode. Its own to keep, on its own machine (saved with it: SAVED), as its needs are (survival.js). Shown as MOODLES, down the right of the
 	screen (as Project Zomboid's), and in full on the inventory screen's first aid tab (inventoryUI.js: right click a limb, what can be done for it: actionsFor).
 
 	THE LIMBS (head, torso, arms, legs) each have what has happened to them:
-		cut			minor: off a wild animal, or walking without shoes or socks (BAREFOOT: on a leg). Heals by itself (CUT.heals), but CUT.roll days on it has its chance of having gone bad, by what was
+		cut			minor: off a wild animal, or walking without shoes or socks (BAREFOOT: on a leg; never on a path or a road, on sand, or wading). Heals by itself (CUT.heals), but CUT.roll days on it has its chance of having gone bad, by what was
 					done for it: nothing 15%, bandaged or disinfected only 5%, both 0%
 		laceration	major: only off wolves and bears, and blows and thrown blades from other players. Bleeds (BLEED) until it is bandaged. It wants disinfecting, sewing up and bandaging, and then heals
 					(LACERATION.heals). Bandaged without being sewn, it will do for a while, but the bandage is ruined in LACERATION.ruins days (it bleeds again), with a chance (LACERATION.ruined) of infection.
@@ -42,6 +43,19 @@ const FEVER_AFTER = 0.2;
 const FEVER = { falls: 1, floor: 20, lasts: 2, sleep: 1 };
 const PARASITES = { floor: 40, fall: 0.25 };	// health a second
 const BAREFOOT = 0.002;						// the chance of a cut, every metre walked with neither shoes nor socks
+// (but not where the ground is kind to bare feet: a footpath or a road, the sand of a beach, or wading in water, the sea's, a river's
+//		or a lake's. WADE: world units the ground may be under the sea there, and still be walked in rather than swum)
+const WADE = 0.05;
+function softUnderfoot(x, z) {
+	const land = terrain.land;
+	if (!land) return false;
+	const zone = land.zoneAt(x, z);
+	if (zone == terrain.ZONE_BEACH || zone == terrain.ZONE_OCEAN || zone == terrain.ZONE_LAKE || zone == terrain.ZONE_RIVER) return true;
+	if (land.groundAt(x, z) < settings.waterWorldPosY + WADE) return true;
+	const river = land.riverAt?.(x, z);
+	if (river && river.distance < river.half) return true;
+	return !!land.onPath?.(x, z) || land.roadAt?.(x, z) != null;
+}
 const FALL = { least: 22, most: 60 };			// the harm of a fall (hunting.js: FALLING) from which it can break a leg, and at which it certainly has
 const COUGH = { lasts: 0.5 }, HEADACHE = { lasts: 0.15 }, DIZZY = { lasts: 0.12 };
 // what each does: pace (the walk), tired and hunger (how fast they grow: stamina), sway (of the aim), blur and dark (of the eyes), noise (heard further off: hearing.js), noRun
@@ -56,6 +70,7 @@ const clock = () => atmosphere.sunCycles;
 const fresh = () => ({ limbs: Object.fromEntries(LIMBS.map((k) => [k, { cut: null, laceration: null, infected: null, broken: null }])), fever: null, parasites: false, cough: 0, headache: 0, dizzy: 0 });
 let body = fresh();
 export const bodyNow = () => body;
+export const softUnderfootForTest = softUnderfoot;
 export const medicalStats = { cuts: 0, lacerations: 0, infections: 0, fevers: 0, broken: 0, cured: 0, barefoot: 0 };
 const on = () => inventory.survivalOn() && hunting.hunterPlace().active;
 
@@ -255,9 +270,9 @@ export function medicalUpdate() {
 		if ((S.hunger > 85 || S.thirst > 85 || life.health < 35 || bleeding) && Math.random() < 0.2) body.dizzy = today + DIZZY.lasts;
 		if (body.fever && Math.random() < 0.2) body.headache = Math.max(body.headache, today + HEADACHE.lasts);
 	}
-	// WITHOUT SHOES OR SOCKS (see the top): by the metre
+	// WITHOUT SHOES OR SOCKS (see the top): by the metre, off the paths, the sand and the water
 	const moved = Math.hypot(p.vx ?? 0, p.vz ?? 0) / settings.forestUnitsPerMetre * dt, worn = inventory.inv.worn;
-	if (p.on == 'land' && p.grounded && !p.swimming && moved > 0 && !worn.feetOuter && !worn.feetInner && Math.random() < BAREFOOT * moved) { medicalStats.barefoot++; wound('cut', Math.random() < 0.5 ? 'legL' : 'legR'); }
+	if (p.on == 'land' && p.grounded && !p.swimming && moved > 0 && !worn.feetOuter && !worn.feetInner && Math.random() < BAREFOOT * moved && !softUnderfoot(p.x, p.z)) { medicalStats.barefoot++; wound('cut', Math.random() < 0.5 ? 'legL' : 'legR'); }
 
 	// WHAT IT ALL DOES
 	const M = survival.modifiers;

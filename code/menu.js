@@ -2,6 +2,8 @@ import { INK, SOFT, FAINT, RED, HAND, PAPER } from './charcoal.js'
 import { hideLoading, showLoading } from './loading.js'
 import * as core from './accountCore.js'
 import { showTerms, showPrivacy, TERMS_VERSION } from './terms.js'
+import * as options from './options.js'
+import { PRESET_NAMES } from './graphicsPresets.js'
 
 /*
 	THE MAIN MENU: the first thing on the page, before any of the game is loaded (main.js loads it once something is chosen here). Charcoal
@@ -14,6 +16,11 @@ import { showTerms, showPrivacy, TERMS_VERSION } from './terms.js'
 		Load Save			the account's save slots (accountCore.js), on the right: one clicked is loaded. Struck out until logged in with
 							one (saves are kept on accounts only: there are no save files)
 		Join Game			a room code (and a name to go by), on the right: the Survival mode, joined to the game with that code (net.js)
+		Options				the player's own settings (options.js): Graphics, Sound and General listed down the left, all of them in one
+							list on the right that scrolls (a tab clicked goes to its part; the part scrolled to is the tab underlined).
+							Kept in the browser and with the account logged in (THE OPTIONS SYNCED), put in as the game loads
+	New Survival and New Observation ask for THE WORLD'S SEED first, on the right: a number, or any word (made a number: seedFrom), or
+	nothing for the usual world (settings.js's). The same seed always makes the same world
 	THE ACCOUNT, top right: log in, sign up, a new password, log out. Logging in looks for the account's saves.
 	THE TERMS OF USE (terms.js): agreed to before anything can be played, on every visit while not logged in; an account agrees once (kept
 	with it: accountCore.js), and signing up agrees to them (its box ticked). Read at any time from the foot of the menu. THE PRIVACY POLICY
@@ -54,17 +61,100 @@ style.textContent = `
 #menu .m-slot .m-when { font-size: 12px; color: ${SOFT}; }
 #menu .m-msg { margin-top: 12px; font-size: 14px; }
 #menu .m-err { margin-top: 12px; font-size: 14px; color: ${RED}; font-weight: bold; }
+#menu .o-panel { position: absolute; left: 50%; top: calc(9vh + clamp(38px, 7vh, 68px) * 1.25 + 2vh); bottom: 46px; transform: translateX(-50%); width: min(880px, calc(100vw - 32px)); display: flex; border: 1.8px solid ${INK}; border-radius: 4px 7px 3px 6px; outline: 1px solid ${FAINT}; outline-offset: 2px; background: rgba(240, 232, 212, 0.72); z-index: 3; }
+#menu .o-tabs { flex: none; width: 170px; padding: 22px 6px 16px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; border-right: 1.6px solid ${FAINT}; }
+#menu .o-tabs .m-item { font-size: clamp(19px, 3vh, 26px); padding: 2px 10px; text-align: left; }
+#menu .o-tabs .m-item::after { left: 10px; right: 10px; }
+#menu .o-back { margin-top: auto; }
+#menu .o-scroll { flex: 1; position: relative; overflow-y: auto; padding: 6px 28px 0 26px; scrollbar-width: thin; scrollbar-color: ${SOFT} transparent; }
+#menu .o-section h2 { margin: 16px 0 2px; font-size: 26px; font-weight: normal; display: inline-block; border-bottom: 2px solid ${INK}; filter: url(#charcoal); }
+#menu .o-group { margin: 16px 0 2px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: ${SOFT}; }
+#menu .o-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 8px 0; border-bottom: 1px dashed ${FAINT}; }
+#menu .o-name { font-size: 17px; }
+#menu .o-note { font-size: 12px; color: ${SOFT}; margin-top: 1px; }
+#menu .o-off .o-name { color: ${SOFT}; }
+#menu .o-off .o-note { font-style: italic; }
+#menu .o-ctl { flex: none; display: flex; align-items: center; gap: 10px; }
+#menu .o-ctl select { font: inherit; font-size: 15px; color: ${INK}; background: rgba(255, 252, 240, 0.55); border: 1.4px solid ${INK}; border-radius: 3px 5px 2px 4px; padding: 3px 6px; width: 230px; cursor: pointer; }
+#menu .o-ctl select:disabled { color: ${SOFT}; border-color: ${SOFT}; cursor: default; opacity: 0.6; }
+#menu .o-ctl input[type=range] { width: 170px; accent-color: ${INK}; cursor: pointer; }
+#menu .o-ctl input[type=range]:disabled { opacity: 0.4; cursor: default; }
+#menu .o-val { min-width: 58px; text-align: right; font-size: 15px; }
+#menu .o-off .o-val { color: ${SOFT}; }
+#menu .o-switch { position: relative; width: 46px; height: 24px; border: 1.6px solid ${INK}; border-radius: 13px 12px 14px 11px; background: rgba(255, 252, 240, 0.55); cursor: pointer; padding: 0; }
+#menu .o-switch span { position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%; background: ${SOFT}; transition: left 0.18s, background 0.18s; }
+#menu .o-switch.o-yes span { left: 24px; background: ${INK}; }
+#menu .o-switch:disabled { opacity: 0.4; cursor: default; }
+#menu .o-saved { font-size: 12px; color: ${SOFT}; padding: 0 10px; line-height: 1.4; }
+@media (max-width: 760px) {
+	#menu .o-panel { top: calc(9vh + clamp(38px, 7vh, 68px) * 1.2); bottom: 40px; }
+	#menu .o-tabs { width: 104px; padding: 14px 2px 12px 6px; }
+	#menu .o-scroll { padding: 4px 12px 0 12px; }
+	#menu .o-row { flex-direction: column; align-items: stretch; gap: 6px; }
+	#menu .o-ctl select { width: 100%; }
+	#menu .o-ctl input[type=range] { flex: 1; width: auto; }
+}
 @media (max-width: 760px) { #menu .m-side { left: 16px; right: 16px; width: auto; top: auto; bottom: 16px; } #menu .m-list, #menu .m-list.m-aside { top: 40%; left: 50%; } }
 `;
 document.head.appendChild(style);
 
 const html = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
-const ui = { side: null, busy: false, msg: '', err: '' };	// side: 'login', 'signup', 'forgot', 'newPassword', 'load', 'join', or null
+const ui = { side: null, busy: false, msg: '', err: '', seedFor: null, tab: options.SECTIONS[0].id };	// side: 'login', 'signup', 'forgot', 'newPassword', 'load', 'join', 'seed', or null
 let root = null, chosen = null;
+let opt = null;		// THE OPTIONS being changed (options.js), while their panel is open
+
+// THE OPTIONS' PANEL (see the top): a row's control (options.js: SECTIONS), from what opt has
+const title = (name) => name.replace(/\b\w/g, (c) => c.toUpperCase());
+const ROW = Object.fromEntries(options.SECTIONS.flatMap((s) => s.rows).filter((r) => r.key).map((r) => [r.key, r]));
+const valueOf = (key) => options.TOP_LEVEL.has(key) ? opt[key] : opt.graphics[key];
+const decimals = (step) => (String(step).split('.')[1] ?? '').length;
+const shownValue = (row, value) => (row.show ? Math.round(value * row.show) : Number(value).toFixed(decimals(row.range[2]))) + (row.unit ?? '');
+function rowHtml(row) {
+	if (row.group) return `<div class="o-group">${html(row.group)}</div>`;
+	const off = !!row.off?.(opt), dis = off ? 'disabled' : '';
+	let control, note = off ? row.offNote : row.note;
+	if (row.key == 'preset') {
+		const names = [['auto', 'Auto (benchmark)'], ...PRESET_NAMES.map((n) => [n, title(n)]), ...(opt.preset == 'custom' ? [['custom', `Custom (from ${title(opt.base)})`]] : [])];
+		control = `<select data-o="preset">${names.map(([v, l]) => `<option value="${v}" ${opt.preset == v ? 'selected' : ''}>${html(l)}</option>`).join('')}</select>`;
+		if (opt.preset == 'auto') note = `Picked by a short benchmark as the game starts (last time: ${title(options.lastAuto())}), and stepped down if the frame rate falls under 30`;
+	} else if (row.toggle) {
+		const on = valueOf(row.key);
+		control = `<span class="o-val">${on ? 'On' : 'Off'}</span><button class="o-switch ${on ? 'o-yes' : ''}" data-act="otoggle:${row.key}" aria-pressed="${on}" aria-label="${html(row.name)}" ${dis}><span></span></button>`;
+	} else if (row.range) {
+		const [least, most, step] = row.range, value = valueOf(row.key);
+		control = `<input type="range" data-o="${row.key}" min="${least}" max="${most}" step="${step}" value="${value}" aria-label="${html(row.name)}" ${dis}><span class="o-val" data-v="${row.key}">${shownValue(row, value)}</span>`;
+	} else {
+		const entries = Object.entries(row.choices), value = valueOf(row.key);
+		control = `<select data-o="${row.key}" aria-label="${html(row.name)}" ${dis}>${entries.map(([l, v], k) => `<option value="${k}" ${v === value ? 'selected' : ''}>${html(l)}</option>`).join('')}</select>`;
+	}
+	return `<div class="o-row ${off ? 'o-off' : ''}"><div><div class="o-name">${html(row.name)}</div>${note ? `<div class="o-note">${html(note)}</div>` : ''}</div><div class="o-ctl">${control}</div></div>`;
+}
+function optionsHtml() {
+	const tabs = options.SECTIONS.map((s) => `<button class="m-item ${ui.tab == s.id ? 'm-on' : ''}" data-act="otab:${s.id}">${s.name}</button>`).join('');
+	const sections = options.SECTIONS.map((s) => `<div class="o-section" data-section="${s.id}"><h2>${s.name}</h2>${s.rows.map(rowHtml).join('')}</div>`).join('');
+	const kept = core.loggedIn() ? 'Kept with your account' : 'Kept in this browser. Log in to keep them with your account';
+	return `<div class="o-panel" role="dialog" aria-label="Options"><div class="o-tabs">${tabs}<div class="o-back"><div class="o-saved">${kept}</div><button class="m-item" data-act="ooptions:close">Back</button></div></div>
+		<div class="o-scroll">${sections}<div class="o-end"></div></div></div>`;
+}
+// (after it is written: room under the last part, so each part can be scrolled to the top; and the tab of the part scrolled to)
+function fitOptions(scrollTop) {
+	const scroll = root.querySelector('.o-scroll');
+	if (!scroll) return;
+	const parts = [...scroll.querySelectorAll('.o-section')];
+	scroll.querySelector('.o-end').style.height = Math.max(0, scroll.clientHeight - parts.at(-1).offsetHeight - 8) + 'px';
+	scroll.scrollTop = scrollTop ?? 0;
+	scroll.addEventListener('scroll', () => {
+		let on = parts[0];
+		for (const part of parts) if (part.offsetTop <= scroll.scrollTop + scroll.clientHeight * 0.35) on = part;
+		ui.tab = on.dataset.section;
+		for (const tab of root.querySelectorAll('[data-act^="otab:"]')) tab.classList.toggle('m-on', tab.dataset.act == 'otab:' + ui.tab);
+	});
+}
 
 function render() {
 	if (!root) return;
+	const scrolled = root.querySelector('.o-scroll')?.scrollTop;
 	const A = core.account, dis = ui.busy ? 'disabled' : '';
 	const saves = (A.slots ?? []).filter(Boolean).length;
 	const account = A.session
@@ -92,23 +182,29 @@ function render() {
 		side = `<h3>Join a game</h3><label>Your name</label><input data-f="name" maxlength="20" value="${html(name)}"><label>Room code (the host's)</label><input data-f="code" maxlength="8" style="text-transform:uppercase; letter-spacing:0.2em;">
 			<div><button class="m-btn" data-act="join" ${dis}>Join</button><button class="m-link" data-act="side:">Close</button></div>
 			<div style="margin-top:10px; font-size:12px; line-height:1.45; color:${SOFT};">Games are hosted by the players themselves: the host will see your IP address, and you theirs. Join only people you trust. The host has to let you in.</div>`;
+	} else if (ui.side == 'seed') {
+		side = `<h3>${ui.seedFor == 'survival' ? 'New Survival' : 'New Observation'}</h3><label>World seed</label><input data-f="seed" maxlength="40" placeholder="Blank for the usual world" autocomplete="off">
+			<div style="margin-top:6px; font-size:12px; line-height:1.45; color:${SOFT};">A number, or any word. The same seed always makes the same world.</div>
+			<div><button class="m-btn" data-act="begin" ${dis}>Start</button><button class="m-link" data-act="randomSeed">Random</button><button class="m-link" data-act="side:">Back</button></div>`;
 	}
 	const typed = Object.fromEntries([...root.querySelectorAll('[data-f]')].map((el) => [el.dataset.f, el.type == 'checkbox' ? el.checked : el.value]));
 	root.innerHTML = `<div class="m-title">Cosonio</div>
 		<div class="m-account">${account}</div>
-		<div class="m-list ${side || ui.msg || ui.err ? 'm-aside' : ''}">
-			<button class="m-item" data-act="new:survival" ${dis}>New Survival</button>
-			<button class="m-item" data-act="new:observe" ${dis}>New Observation</button>
+		${opt ? optionsHtml() : `<div class="m-list ${side || ui.msg || ui.err ? 'm-aside' : ''}">
+			<button class="m-item ${ui.side == 'seed' && ui.seedFor == 'survival' ? 'm-on' : ''}" data-act="new:survival" ${dis}>New Survival</button>
+			<button class="m-item ${ui.side == 'seed' && ui.seedFor == 'observe' ? 'm-on' : ''}" data-act="new:observe" ${dis}>New Observation</button>
 			<button class="m-item" data-act="new:war" ${dis}>War Mode</button>
 			<button class="m-item" data-act="new:horde" ${dis}>Horde Mode</button>
 			<button class="m-item ${ui.side == 'load' ? 'm-on' : ''}" data-act="side:load" ${saves && !ui.busy ? '' : 'disabled'} title="${A.session ? (saves ? '' : 'No saves on your account yet') : 'Log in to load your saves'}">Load Save</button>
 			<button class="m-item ${ui.side == 'join' ? 'm-on' : ''}" data-act="side:join" ${dis}>Join Game</button>
-		</div>
+			<button class="m-item" data-act="ooptions:open" ${dis}>Options</button>
+		</div>`}
 		<button class="m-small" data-act="terms" style="position:absolute; left:50%; bottom:14px; transform:translateX(-50%);">Terms of Use</button>
 		<button class="m-corner" data-act="privacy" title="Privacy Policy"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2.5 L20 5.5 V11.5 C20 16.5 16.5 20 12 21.5 C7.5 20 4 16.5 4 11.5 V5.5 Z" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><rect x="8.8" y="10.5" width="6.4" height="5.2" rx="0.8" fill="${INK}"/><path d="M10 10.5 V9 a2 2 0 0 1 4 0 V10.5" fill="none" stroke="${INK}" stroke-width="1.6"/></svg><span>Privacy</span></button>
-		${side || ui.msg || ui.err ? `<div class="m-side">${side}${ui.msg ? `<div class="m-msg">${html(ui.msg)}</div>` : ''}${ui.err ? `<div class="m-err">${html(ui.err)}</div>` : ''}</div>` : ''}`;
+		${!opt && (side || ui.msg || ui.err) ? `<div class="m-side">${side}${ui.msg ? `<div class="m-msg">${html(ui.msg)}</div>` : ''}${ui.err ? `<div class="m-err">${html(ui.err)}</div>` : ''}</div>` : ''}`;
 	for (const el of root.querySelectorAll('[data-f]')) if (typed[el.dataset.f] !== undefined && el.type != 'password') { if (el.type == 'checkbox') el.checked = typed[el.dataset.f]; else el.value = typed[el.dataset.f]; }
 	root.querySelector('.m-side input')?.focus();
+	if (opt) fitOptions(scrolled);
 }
 const field = (name) => root.querySelector(`[data-f="${name}"]`)?.value.trim() ?? '';
 const password = () => root.querySelector('[data-f="password"]')?.value ?? '';
@@ -119,13 +215,23 @@ async function run(work) {
 	ui.busy = false; render();
 }
 function start(mode, more = {}) {
+	if (pushTimer) { clearTimeout(pushTimer); pushOptions(); }		// (the options' last change sent on: the game does not wait for it)
 	if (chosen) chosen({ mode, ...more });
 	chosen = null;
 	root.style.opacity = '0';
 	setTimeout(() => { root.remove(); root = null; }, 420);
 	showLoading('Getting ready');
 }
-function newGame(kind) {
+// THE WORLD'S SEED (see the top): what was typed, made a number from 0 to 999999 (a word: its hash, FNV-1a); null for the usual world
+function seedFrom(text) {
+	text = text.trim();
+	if (!text) return null;
+	if (/^\d+$/.test(text)) return Number(text.slice(-6));
+	let h = 2166136261;
+	for (const ch of text.toLowerCase()) h = Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0;
+	return h % 1000000;
+}
+function newGame(kind, seed = null) {
 	if (kind == 'survival') {
 		// (a new Survival game: what this browser kept of the last one cleared, SURVIVAL_KEYS)
 		const keys = [];
@@ -133,7 +239,62 @@ function newGame(kind) {
 		if (keys.length && !confirm('Start a new Survival game? The game kept in this browser is cleared (the saves on your account are kept).')) return;
 		for (const key of keys) localStorage.removeItem(key);
 	}
-	start(MODES[kind]);
+	start(MODES[kind], seed === null ? {} : { seed });
+}
+
+// THE OPTIONS SYNCED (options.js): every change kept in the browser at once and sent to the account a moment after (PUSH_MS: a slider
+//		dragged is one send). Logged in (or the account told again), the account's are taken unless this browser's are newer and its own
+//		(or made while logged out); this browser's newer ones are sent up
+const PUSH_MS = 1200;
+let pushTimer = 0;
+function pushOptions() {
+	pushTimer = 0;
+	if (!core.loggedIn()) return;
+	core.putOptions(options.forAccount(options.load())).catch((e) => console.warn('menu: the options not kept with the account', e));
+}
+function changedOptions() {
+	opt.updated = Date.now();
+	if (core.loggedIn()) opt.owner = core.account.session.user.id;
+	options.store(opt);
+	clearTimeout(pushTimer);
+	pushTimer = setTimeout(pushOptions, PUSH_MS);
+}
+function syncOptions() {
+	if (!core.loggedIn()) return;
+	const id = core.account.session.user.id, mine = options.load(), theirs = options.clean(core.accountOptions());
+	if (theirs && (mine.owner && mine.owner != id || theirs.updated >= mine.updated)) {
+		if (mine.owner == id && theirs.updated == mine.updated) return;
+		theirs.owner = id;
+		options.store(theirs);
+		if (opt) { opt = theirs; render(); }
+	} else if (mine.updated > (theirs?.updated ?? 0)) {
+		mine.owner = id;
+		options.store(mine);
+		if (opt) opt.owner = id;
+		clearTimeout(pushTimer);
+		pushOptions();
+	}
+}
+function optionChanged(event) {
+	const el = event.target.closest?.('[data-o]');
+	if (!el || !opt || !root) return;
+	const key = el.dataset.o;
+	if (key == 'preset') options.choosePreset(opt, el.value);
+	else {
+		const row = ROW[key];
+		options.setRow(opt, key, row.range ? Number(el.value) : Object.values(row.choices)[Number(el.value)]);
+	}
+	changedOptions();
+	render();
+}
+// (a slider as it is dragged: its value, without writing the panel again)
+function optionSliding(event) {
+	const el = event.target.closest?.('input[type=range][data-o]');
+	if (!el || !opt) return;
+	const row = ROW[el.dataset.o];
+	options.setRow(opt, row.key, Number(el.value));
+	const shown = root.querySelector(`[data-v="${row.key}"]`);
+	if (shown) shown.textContent = shownValue(row, Number(el.value));
 }
 async function loadFrom(bytes) {
 	await core.startSave(bytes);
@@ -153,7 +314,20 @@ function clicked(event) {
 	if (el.dataset.act == 'privacy') { event.preventDefault(); showPrivacy(); return; }
 	const [act, arg] = el.dataset.act.split(':');
 	if (act == 'side') { ui.side = arg || null; ui.err = ui.msg = ''; render(); if (arg == 'load' && core.loggedIn()) run(() => core.loadSlots().then(() => '')); return; }
-	if (act == 'new') newGame(arg);
+	if (act == 'ooptions') { opt = arg == 'open' ? options.load() : null; ui.side = null; ui.err = ui.msg = ''; ui.tab = options.SECTIONS[0].id; render(); return; }
+	if (act == 'otab') {
+		const part = root.querySelector(`.o-section[data-section="${arg}"]`), scroll = root.querySelector('.o-scroll');
+		if (part && scroll) scroll.scrollTo({ top: part.offsetTop - 4, behavior: 'smooth' });
+		return;
+	}
+	if (act == 'otoggle') { options.setRow(opt, arg, !valueOf(arg)); changedOptions(); render(); return; }
+	if (act == 'randomSeed') { const box = root.querySelector('[data-f="seed"]'); if (box) box.value = String(Math.floor(Math.random() * 1000000)); return; }
+	if (act == 'new') {
+		// (Survival and Observation: the seed asked for first)
+		if (arg == 'survival' || arg == 'observe') { ui.side = 'seed'; ui.seedFor = arg; ui.err = ui.msg = ''; render(); return; }
+		newGame(arg);
+	}
+	else if (act == 'begin') newGame(ui.seedFor, seedFrom(field('seed')));
 	else if (act == 'login') { const email = field('email'), pass = password(); run(async () => { await core.logIn(email, pass); await terms(); ui.side = (core.account.slots ?? []).some(Boolean) ? 'load' : null; return `Logged in as ${core.account.profile?.username}`; }); }
 	else if (act == 'signup') {
 		if (!root.querySelector('[data-f="agree"]')?.checked) { ui.err = 'Tick the box to agree to the Terms of Use'; ui.msg = ''; render(); return; }
@@ -185,7 +359,12 @@ export async function startMenu() {
 	document.body.appendChild(root);
 	root.addEventListener('click', clicked);
 	root.addEventListener('keydown', (event) => { if (event.key == 'Enter') root.querySelector('.m-side .m-btn')?.click(); });
-	core.onAccount(render);
+	root.addEventListener('change', optionChanged);
+	root.addEventListener('input', optionSliding);
+	// (Escape: the options' panel shut)
+	document.addEventListener('keydown', (event) => { if (event.key == 'Escape' && root && opt) { opt = null; render(); } });
+	core.onAccount(() => { syncOptions(); render(); });
+	syncOptions();
 	render();
 	// (back from an email's link: logged in, or to set a new password)
 	// (and the terms agreed to, once it is known whether the account has: THE TERMS OF USE)

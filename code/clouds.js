@@ -237,7 +237,7 @@ const cellsView = cellsTexture.createView();
 //		Each level has two of each, drawn into by turns: one this frame, the other what it drew the frame before (THE UPDATE RATE in
 //		vfc_clouds.js). near is rg: x how near the cloud was, y how far the ray went
 let levels = [], levelsKey = '';
-let halfSize, cloudView;
+let halfSize, cloudView, cloudNearView;
 export let cloudMarchView;	// for the shafts of light, which need to know where the sky is open (lightShafts.js)
 const resolutionKey = () => `${Number(settings.cloudResolution) || 0}:${Number(settings.cloudCoarsest) || 8}`;
 // (what the coarsest level is given as its coarser one: nothing, 1 texel)
@@ -274,6 +274,7 @@ function pickTurn(t) {
 	const finest = levels[levels.length - 1];
 	halfSize = finest.size;
 	cloudView = finest.lightView;
+	cloudNearView = finest.nearView;
 	cloudMarchView = cloudView;
 }
 // THE UPDATE RATE: what the frame before was marched with (null: nothing to carry over), and how many frames have been marched
@@ -547,6 +548,11 @@ const compositeBindGroupLayout = device.createBindGroupLayout({
     binding: 2,								//the frame's depth
     visibility: GPUShaderStage.FRAGMENT,
     texture: { sampleType: 'depth' }
+  },
+  {
+    binding: 3,								//the march's near target: how far its cloud began, and how far it went
+    visibility: GPUShaderStage.FRAGMENT,
+    texture: { sampleType: 'unfilterable-float' }
   }
   ]
 });
@@ -706,12 +712,12 @@ export function cloudPass(mainpassDepthTexture) {
 	// a level at a time, the coarsest first (see DYNAMIC RESOLUTION in vfc_clouds.js): each marches again only where the one before met
 	//		cloud nearer than its reach, Full Resolution Within (settings.cloudFullResWithin) times its divisor
 	const skyView = skyViewLUTtexture.createView();
-	const within = Math.max(settings.cloudFullResWithin ?? 1200, 1) * settings.forestUnitsPerMetre;
+	const within = Math.max(settings.cloudFullResWithin ?? 16000, 1) * settings.forestUnitsPerMetre;
 	// THE UPDATE RATE (see vfc_clouds.js): this frame into the other of each level's two. What the frame before drew is carried
 	//		over where a pixel is not marched this frame, unless there was no frame before (the clouds just turned on, the levels
 	//		just made, a frame gone by without them) or the camera has jumped
 	pickTurn(1 - turn);
-	const every = Math.min(Math.max(Math.round(settings.cloudUpdateEvery ?? 1), 1), 16);
+	const every = Math.min(Math.max(Math.round(settings.cloudUpdateEvery ?? 1), 1), 32);
 	const camera = [settings.camPosX, settings.camPosY, settings.camPosZ];
 	const viewProj = transformations.getViewProj();
 	const from = carriedFrom;
@@ -723,7 +729,7 @@ export function cloudPass(mainpassDepthTexture) {
 		const level = new Float32Array(LEVEL_FLOATS);
 		level.set([L.size[0], L.size[1], within * L.divisor, coarser ? 1 : 0], 0);
 		level.set(from?.viewProj ?? viewProj, 4);
-		const slots = Math.ceil(16 / every);	// (the most of a 4 by 4 block's pixels marched in one frame)
+		const slots = Math.ceil(32 / every);	// (the most of an 8 by 4 block's pixels marched in one frame)
 		level.set([every, cloudFrame % every, carry ? 1 : 0, slots], 20);
 		level.set([driftX - (from?.drift[0] ?? driftX), driftZ - (from?.drift[1] ?? driftZ), 0, 0], 24);
 		device.queue.writeBuffer(L.uniforms, 0, level);
@@ -762,7 +768,7 @@ export function cloudPass(mainpassDepthTexture) {
 		}
 		// (this frame's pixels, packed: a target of its own, made again when the size or the rate changes. Too wide for the GPU, on a
 		//		very wide screen at a low rate: every pixel marched, as at a rate of 1)
-		const size = [Math.ceil(L.size[0] / 4) * slots, Math.ceil(L.size[1] / 4)];
+		const size = [Math.ceil(L.size[0] / 8) * slots, Math.ceil(L.size[1] / 4)];
 		if (size[0] > device.limits.maxTextureDimension2D) {
 			pass(marchPipeline, L.lightView, L.nearView, null, name);
 			return;
@@ -796,6 +802,7 @@ export function cloudPass(mainpassDepthTexture) {
 			{ binding: 0, resource: { buffer: cloudUniformBuffer } },
 			{ binding: 1, resource: cloudView },
 			{ binding: 2, resource: depthView },
+			{ binding: 3, resource: cloudNearView },
 		],
 	}));
 	compositePass.draw(3);

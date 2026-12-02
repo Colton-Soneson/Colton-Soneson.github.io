@@ -23,8 +23,8 @@ import * as fireteams from './fireteams.js'
 import * as accounts from './accounts.js'
 
 /*
-	THE INVENTORY of the Survival game mode: in the journal (journalUI.js): pulled out and opened in the hands, its pages written in charcoal. I (or E at a container, loot.js) opens it, I, Tab, Esc or F shuts it. Four columns, and a fifth
-	under its small Crafting tab (crafting.js: a six by six grid to lay things out in, any way round, and what they make in the output slot, dragged
+	THE INVENTORY of the Survival game mode: in the journal (journalUI.js): pulled out and opened in the hands, its pages written in charcoal. I (or E at a container, loot.js) opens it, I, Tab, Esc or F shuts it. Its tabs along the book's top edge (TABS), each
+	writing a left leaf and a right one (THE TWO LEAVES, the crease between left clear): the Inventory, and the same things under its Crafting tab (crafting.js: a six by six grid to lay things out in, any way round, and what they make in the output slot, dragged
 	out of it into the inventory or off on to the ground), or its First Aid tab (medical.js: a man after Leonardo's, each limb as it is: right click one for what can be done for it):
 		GEAR		what is worn, a slot each (items.js: SLOTS)
 		EQUIPPED	the hands: primary, secondary, item 1 to 4 (what T offers, survival.js), the pocket (one cell: the money, say); and under
@@ -127,7 +127,6 @@ function render() {
 		else found = panel(said.title, `<div style="display:grid; grid-template-columns: repeat(2, ${SLOT + 14}px); gap:8px;">${Object.keys(camp.slotsOf(ui.camp)).map((s) => `<div><div style="font-size:10px; margin-bottom:2px;">${html(camp.SLOT_NAMES[s])}</div>${slotBox('camp:' + s, camp.SLOT_NAMES[s], h.slots[s], SLOT + 14, SLOT)}</div>`).join('')}</div>
 			<div style="margin-top:8px; line-height:1.5; max-width:180px;">${said.lines.map(html).join('<br>')}</div>`);
 	}
-	const tab = (key, name, on) => `<span data-tab="${key}" style="display:inline-block; padding:3px 14px; margin-right:4px; border:1.4px solid ${journal.INK}; border-bottom:none; border-radius:6px 8px 0 0; cursor:pointer; font-size:12px; font-weight:${on ? 'bold' : 'normal'}; background:url(${journal.PAPER}); color:${journal.INK}; opacity:${on ? 1 : 0.72};">${name.charAt(0) + name.slice(1).toLowerCase()}</span>`;
 	const recipe = crafting.recipeNow();
 	const craftColumn = ui.crafting ? `<div>${panel('CRAFTING', `<div style="display:flex; gap:12px; align-items:center;">${gridBox('craft', inventory.CRAFT_GRID, I.craft, 'grid:craft')}
 		<div style="text-align:center;"><div style="font-size:18px; margin-bottom:4px;">⇒</div>${slotBox('craftOut', 'Output', crafting.outputNow(), 84, 84)}</div></div>
@@ -138,17 +137,28 @@ function render() {
 	const enlisted = ui.enlisted ? fireteams.journalHtml(html) : null;
 	// (and the Saves tab, top right: the account's save slots, and a file on this computer, accounts.js)
 	const saves = ui.saves ? accounts.journalHtml(html) : null;
-	const page = saves ? `<div style="width:460px;">${panel('YOUR SAVES', saves.left)}</div><div>${panel('LEAVING', saves.right)}</div>` : enlisted ? `<div style="width:420px;">${panel('ENLISTED', enlisted.left)}</div><div>${panel('FIRETEAMS', enlisted.right)}<div class="jr-need" style="max-width:340px; line-height:1.5;">${enlisted.help}</div></div>` : ui.quests ? `<div>${panel('QUESTS', quests.journalHtml(html))}</div>` : ui.towns ? `<div style="width:620px;">${panel('WHAT THE TOWNS THINK OF YOU', `<div style="columns:2; column-gap:26px;">${opinions.towns}</div>`)}</div><div style="width:300px;">${panel('THE WARS', opinions.wars)}</div>` : null;
-	root.innerHTML = `<div style="position:fixed; left:32px; top:4px; z-index:1;">${tab('bag', 'INVENTORY', !ui.crafting && !ui.aid && !ui.quests && !ui.towns && !ui.enlisted && !ui.saves)}${tab('craft', 'CRAFTING', ui.crafting)}${tab('aid', 'FIRST AID', ui.aid)}${tab('quests', 'QUESTS', ui.quests)}${tab('towns', 'TOWNS', ui.towns)}${tab('enlisted', 'ENLISTED', ui.enlisted)}</div><div style="position:fixed; right:32px; top:4px; z-index:1;">${tab('saves', 'SAVES', ui.saves)}</div><div class="jr-spread" style="position:relative; display:flex; gap:16px; padding:18px 22px 34px; align-items:flex-start; min-width:max-content; margin:auto; margin-top:30px; margin-bottom:12px;">
-		${page ?? `<div>${panel('GEAR', gear)}</div>
-		<div style="width:250px;">${panel('EQUIPPED', hands)}${panel('CONDITION', status)}</div>
-		<div>${pack}</div>
-		${found ? `<div>${found}</div>` : ''}
-		${craftColumn}
-		${ui.aid ? `<div>${firstAidPanel()}</div>` : ''}`}
-		<div style="position:absolute; left:22px; right:22px; bottom:8px; text-align:center; font-size:11px; color:rgba(43,37,32,0.62);">Drag to move · R turns · drop off the screen to put it down · double click: in or out · right click: more · Tab, I, Esc or F to close</div>
+	// THE TWO LEAVES (journalUI.js: THE BOOK): what each tab writes on the left, and on the right
+	const col = (body, width) => `<div${width ? ` style="width:${width}px;"` : ''}>${body}</div>`;
+	const found_ = found ? col(found) : '';
+	const [left, right] = saves ? [col(panel('YOUR SAVES', saves.left), 460), col(panel('LEAVING', saves.right))]
+		: enlisted ? [col(panel('ENLISTED', enlisted.left), 420), col(panel('FIRETEAMS', enlisted.right) + `<div class="jr-need" style="max-width:340px; line-height:1.5;">${enlisted.help}</div>`)]
+		: ui.quests ? [col(panel('QUESTS', quests.journalHtml(html))), '']
+		: ui.towns ? [col(panel('WHAT THE TOWNS THINK OF YOU', `<div style="columns:2; column-gap:26px;">${opinions.towns}</div>`)), col(panel('THE WARS', opinions.wars), 320)]
+		: ui.crafting ? [col(panel('EQUIPPED', hands), 250) + col(pack), craftColumn + found_]
+		: ui.aid ? [col(panel('EQUIPPED', hands) + panel('CONDITION', status), 250) + col(pack), col(firstAidPanel()) + found_]
+		: [col(panel('GEAR', gear)) + col(panel('EQUIPPED', hands) + panel('CONDITION', status), 250), col(pack) + found_];
+	const tab = (key, name) => `<div class="jr-tab ${tabNow() == key ? 'jr-tab-on' : ''}" data-tab="${key}">${name}</div>`;
+	root.innerHTML = `<div class="jr-book">
+		<div class="jr-tabs" style="left:44px;">${TABS.map(([key, name]) => tab(key, name)).join('')}</div>
+		<div class="jr-tabs" style="right:44px;">${tab('saves', 'Saves')}</div>
+		<div class="jr-spread jr-leaves"><div class="jr-leaf">${left}</div><div class="jr-leaf">${right}</div>
+			<div class="jr-help">Drag to move · R turns · drop off the screen to put it down · double click: in or out · right click: more · Tab, I, Esc or F to close</div></div>
 	</div>`;
 }
+
+// THE TABS along the left leaf's top edge (Saves on the right leaf's), and the one open
+const TABS = [['bag', 'Inventory'], ['craft', 'Crafting'], ['aid', 'First Aid'], ['quests', 'Quests'], ['towns', 'Towns'], ['enlisted', 'Enlisted']];
+const tabNow = () => ui.saves ? 'saves' : ui.enlisted ? 'enlisted' : ui.quests ? 'quests' : ui.towns ? 'towns' : ui.crafting ? 'craft' : ui.aid ? 'aid' : 'bag';
 
 // THE FIRST AID TAB (see the top): the man in his circle and square, each limb coloured by the worst on it, and what is wrong by name
 const LIMB_SHAPES = {
@@ -335,6 +345,7 @@ root.addEventListener('pointerdown', (e) => {
 	if (e.button != 0) return;
 	closeMenu();
 	const tabEl = e.target.closest('[data-tab]');
+	if (tabEl && tabEl.dataset.tab != tabNow()) journal.pageTurn();
 	if (tabEl) { ui.crafting = tabEl.dataset.tab == 'craft'; ui.aid = tabEl.dataset.tab == 'aid'; ui.quests = tabEl.dataset.tab == 'quests'; ui.towns = tabEl.dataset.tab == 'towns'; ui.enlisted = tabEl.dataset.tab == 'enlisted'; ui.saves = tabEl.dataset.tab == 'saves'; if (ui.saves) accounts.shown(); render(); return; }
 	const acctEl = e.target.closest('[data-acct]');
 	if (acctEl) { if (!acctEl.disabled) accounts.act(acctEl.dataset.acct); render(); return; }

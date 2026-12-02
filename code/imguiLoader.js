@@ -1,6 +1,6 @@
 import GUI from 'https://cdn.jsdelivr.net/npm/lil-gui@0.19/+esm';
 import { VERSION } from './version.js';
-import { settings } from './settings.js';
+import { settings, menuStart } from './settings.js';
 import * as scene from './scene.js';
 import * as water from './water.js';	//for water options
 import * as grass from './computeGrass.js'
@@ -9,6 +9,8 @@ import { device, canvas, gpuInfo, gpuIsFallback, onRenderResize, drawn } from '.
 import { RESOLUTIONS, dynamicResolution } from './display.js';
 import { PRESETS, PRESET_NAMES, PresetCheck, detectStartingPreset } from './graphicsPresets.js';
 import { reversedDepth, rememberDepthChoice } from './depthMode.js';
+import * as options from './options.js';
+import * as topology from './topologyView.js';
 
 export const imguiParams = {
     worldViewDistance: settings.worldViewDistance,
@@ -634,9 +636,9 @@ cloudFolder.add(imguiParams, 'cloudSizeZ', 0.5, 6, 0.05).name('Size Z (north-sou
 cloudFolder.add(imguiParams, 'cloudDriftSpeed', 0, 20, 0.5).name('Drift Speed');
 cloudFolder.add(imguiParams, 'cloudSteps', 16, 128, 1).name('Quality (steps)');
 cloudFolder.add(imguiParams, 'cloudResolution', { 'dynamic (by distance)': 0, 'full': 1, 'half': 2, 'third': 3, 'quarter': 4 }).name('Resolution (of the frame)');
-cloudFolder.add(imguiParams, 'cloudFullResWithin', 100, 8000, 50).name('Dynamic: Full Res Within (m)');
+cloudFolder.add(imguiParams, 'cloudFullResWithin', 100, 32000, 50).name('Dynamic: Full Res Within (m)');
 cloudFolder.add(imguiParams, 'cloudCoarsest', { 'quarter': 4, 'eighth': 8 }).name('Dynamic: Coarsest');
-cloudFolder.add(imguiParams, 'cloudUpdateEvery', 1, 16, 1).name('Update Every (frames)');
+cloudFolder.add(imguiParams, 'cloudUpdateEvery', 1, 32, 1).name('Update Every (frames)');
 cloudFolder.add(imguiParams, 'cloudDrawDistance', 8000, 80000, 500).name('Draw Distance');
 // (every number of the heaps' look, their light and the layers above: see the settings of the same names)
 const cloudHeapsFolder = cloudFolder.addFolder('Heaps');
@@ -793,7 +795,9 @@ const debugDisplayModes = ["final",
 							"Wave Slopes Cascade 2",
 							"Shore Distance Field",
 							"Wind Texture",
-							"Cloud Coverage (r: sun through, g: cloud overhead, b: rain)"];
+							"Cloud Coverage (r: sun through, g: cloud overhead, b: rain)",
+							"Topology: Wireframe (every mesh, triangles counted)",
+							"Topology: Wireframe over Shaded"];
 
 let selectedDebugDisplayMode;
 const debugFolder = gui.addFolder('Debug');
@@ -818,6 +822,7 @@ debugFolder.add(debugViewState, 'mode', debugDisplayModes).name('View Mode').onC
     settings.displayWindTexture                = selectedDebugDisplayMode === 16;
     settings.displayCloudCoverage              = selectedDebugDisplayMode === 17;
 
+    topology.setTopologyMode(selectedDebugDisplayMode === 18 ? 'wire' : selectedDebugDisplayMode === 19 ? 'over' : 'off');
     if (selectedDebugDisplayMode === 2) {
         water.waterPipelineSignalUpdate('line-list');
     } else {
@@ -832,7 +837,25 @@ debugFolder.add(imguiParams, 'displayShoreDistanceDebugRange', 5, 300).name('Sho
 gui.foldersRecursive().forEach((folder) => folder.close());
 
 // the preset the check starts on. (Up to here the settings are as settings.js has them, which is the High preset)
-applyPreset(startingPreset.preset);
+// THE OPTIONS (the main menu's, options.js): a preset chosen there (or Custom: the one it was changed from) is started on, and the check
+//		does not run; Auto leaves it to the check, and remembers where it lands. Then the options' own values put in over the preset's
+{
+	const chosen = options.optionSettings(options.load());
+	if (chosen.preset) {
+		applyPreset(chosen.preset);
+		presetCheck.preset = chosen.preset;
+		presetCheck.stop('chosen in the Options');
+		presetState.override = true;
+	} else {
+		applyPreset(startingPreset.preset);
+		options.rememberAuto(startingPreset.preset);
+	}
+	for (const [key, value] of Object.entries(chosen.settings)) {
+		settings[key] = value;
+		if (key in imguiParams) imguiParams[key] = value;
+	}
+	gui.controllersRecursive().forEach((c) => c.updateDisplay());
+}
 
 // Once a frame, after it is sent off: counts the frames the GPU has finished, and lets the preset check act on them
 let framesFinished = 0, framesCounted = 0, statusShown = 0;
@@ -845,6 +868,7 @@ export function updateGraphicsPresets() {
 	const action = presetCheck.frame(now, finished, document.hidden);
 	if (action && action.lower) {
 		applyPreset(action.lower);
+		options.rememberAuto(action.lower);
 		console.log("Graphics preset lowered to " + action.lower + " (" + presetCheck.fps.toFixed(1) + " fps)");
 	}
 	if (action && action.done) {
@@ -1278,7 +1302,8 @@ export function refreshPerformanceWindow() {
 }
 
 //----------------------HIDDEN (H)-------------------------------
-// Hidden from the start (the main menu is the way in now, menu.js), H shows every window in the dock and hides them again. While they are hidden none of them is kept up to date: no controls copied into the settings
+// Hidden from the start (the main menu is the way in now, menu.js), but for a New Observation from the menu (flying round to look is what
+//		the controls are for), H shows every window in the dock and hides them again. While they are hidden none of them is kept up to date: no controls copied into the settings
 //		(refreshControlsUI: nobody can change them), none redrawn (syncSettingsToParams, refreshEntityFolder, the Performance window, the
 //		preset's status rows; the preset check itself goes on). Shown again, they catch up with the settings first, so that what the game
 //		changed meanwhile is not put back by the controls' old values. Not while typing (a name, the chat)
@@ -1296,7 +1321,7 @@ window.addEventListener('keydown', (event) => {
 	if (typing) return;
 	showGui(!guiShown.on);
 });
-showGui(false);
+showGui(!!menuStart && menuStart.mode == 'Observe' && settings.gameMode == 'Observe');
 
 //----------------------WINDOWS EVENT LISTENERS-------------------------------
 export let guiActive = false;

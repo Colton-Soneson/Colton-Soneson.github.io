@@ -851,8 +851,8 @@ export const vf_cloudMarch =
 	}
 
 	/*
-		THE UPDATE RATE (settings.cloudUpdateEvery, N). A pixel is marched one frame in N: which frame by where it stands in a 4 by 4
-		block (a Bayer pattern, so the pixels marched in any one frame are spread evenly over the screen, not in rows: THE UPDATE RATE,
+		THE UPDATE RATE (settings.cloudUpdateEvery, N, up to 32). A pixel is marched one frame in N: which frame by where it stands in an
+		8 by 4 block (its number: a 4 by 4 Bayer pattern's, twice, and one more in the right half, numberOf; so the pixels marched in any one frame are spread evenly over the screen, not in rows: THE UPDATE RATE,
 		PACKED, below, for how they are marched). The rest carry
 		over what they drew the frame before: the cloud they met is looked for where the camera of that frame saw it, after the wind
 		has moved it on (LV.before, LV.drift), and the light there is taken. Not carried over (marched, whatever the frame): what
@@ -1252,24 +1252,35 @@ export const vf_cloudMarch =
 		THE UPDATE RATE, PACKED. Only this frame's pixels (marchedNow's) are marched, and packed close together into a small target
 		of their own (packedMain), so that the GPU, which runs pixels in groups and waits for the slowest of a group, has whole
 		groups marching and none just waiting: spread out among the rest, every group would have one, and nothing would be saved.
-		Its pixel x, y is slot x % slots of the 4 by 4 block x / slots, y: the slot-th of the block's cells whose Bayer number is
+		Its pixel x, y is slot x % slots of the 8 by 4 block x / slots, y: the slot-th of the block's cells whose number is
 		this frame's (phaseStart). Then resolveMain lays them out at their places in the level, and fills the rest: from the coarser
 		level where there is no cloud near enough to march here, carried over from the frame before where it can be, and else from
 		the nearest pixel of the block marched this frame that saw as far (an edge that has just come out from behind something)
 	*/
 	fn phaseStart(p: u32) -> u32 {
 		let n = u32(LV.rate.x);
-		return (p * 16u + n - 1u) / n;
+		return (p * 32u + n - 1u) / n;
 	}
+	// an 8 by 4 block's cell's number (the frame of 32 it is marched in), and the cell of a number: the 4 by 4 Bayer pattern's number
+	//		of where it stands in its half, twice, and one more in the right half (so a rate of 16 or less marches the same place in both
+	//		halves, spread as evenly as the 4 by 4 pattern; and 32 the left half one frame, the right the next)
+	fn numberOf(pixel: vec2u) -> u32 {
+		var bayer = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
+		return bayer[(pixel.y & 3u) * 4u + (pixel.x & 3u)] * 2u + ((pixel.x >> 2u) & 1u);
+	}
+	fn cellOf(v: u32) -> vec2u {
+		var unbayer = array<u32, 16>(0u, 10u, 2u, 8u, 5u, 15u, 7u, 13u, 1u, 11u, 3u, 9u, 4u, 14u, 6u, 12u);
+		let cell = unbayer[min(v >> 1u, 15u)];
+		return vec2u(cell % 4u + 4u * (v & 1u), cell / 4u);
+	}
+	const BLOCK = vec2u(8u, 4u);
 	@fragment
 	fn packedMain(@builtin(position) fragCoord: vec4f) -> Marched {
-		var unbayer = array<u32, 16>(0u, 10u, 2u, 8u, 5u, 15u, 7u, 13u, 1u, 11u, 3u, 9u, 4u, 14u, 6u, 12u);
 		let c = vec2u(fragCoord.xy);
 		let slots = u32(LV.rate.w);
 		let p = u32(LV.rate.y);
 		let v = phaseStart(p) + c.x % slots;
-		let cell = unbayer[min(v, 15u)];
-		let pixel = vec2u(c.x / slots, c.y) * 4u + vec2u(cell % 4u, cell / 4u);
+		let pixel = vec2u(c.x / slots, c.y) * BLOCK + cellOf(min(v, 31u));
 		if (v >= phaseStart(p + 1u) || any(pixel >= vec2u(LV.size.xy))) {
 			return CLEAR;
 		}
@@ -1280,15 +1291,13 @@ export const vf_cloudMarch =
 	@group(0) @binding(16) var packedNear: texture_2d<f32>;
 	@fragment
 	fn resolveMain(@builtin(position) fragCoord: vec4f) -> Marched {
-		var bayer = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
-		var unbayer = array<u32, 16>(0u, 10u, 2u, 8u, 5u, 15u, 7u, 13u, 1u, 11u, 3u, 9u, 4u, 14u, 6u, 12u);
 		let pixel = vec2u(fragCoord.xy);
 		let slots = u32(LV.rate.w);
 		let p = u32(LV.rate.y);
 		let first = phaseStart(p);
 		let last = phaseStart(p + 1u);
-		let block = pixel / 4u;
-		let v = bayer[(pixel.y & 3u) * 4u + (pixel.x & 3u)];
+		let block = pixel / BLOCK;
+		let v = numberOf(pixel);
 		if (v >= first && v < last) {
 			let at = vec2i(vec2u(block.x * slots + v - first, block.y));
 			return Marched(textureLoad(packedLight, at, 0), textureLoad(packedNear, at, 0).xy);
@@ -1308,8 +1317,7 @@ export const vf_cloudMarch =
 		var best = vec2i(0, 0);
 		var bestScore = 1.0e30;
 		for (var k = first; k < last; k++) {
-			let cell = unbayer[k];
-			let there = block * 4u + vec2u(cell % 4u, cell / 4u);
+			let there = block * BLOCK + cellOf(k);
 			let at = vec2i(vec2u(block.x * slots + k - first, block.y));
 			let saw = textureLoad(packedNear, at, 0).y;
 			let score = distance(vec2f(there), vec2f(pixel)) + 8.0 * abs(saw - ray.solid) / max(min(saw, ray.solid), 1.0);
@@ -1325,7 +1333,10 @@ export const vf_cloudMarch =
 /*
 	Lays the clouds over the frame. The march is at half size, so every pixel here sits among several of its pixels. Blending
 	those evenly would smear cloud over the edge of anything that stands in front of it, so each of them counts for more the
-	closer the depth it was marched to is to the depth of this pixel.
+	closer the distance it was marched to (the march's own: its near target's y) is to the distance of this pixel. And one whose
+	cloud only began further off than what is drawn here (its near target's x) has none of it in front of this pixel: it counts as
+	clear sky. Without that, a twig or a tree's top a pixel or two across against the clouds, that no pixel of the march happened
+	to land on, took the cloud of the sky round it (all of its pixels counting for as little as each other), and flickered with it.
 
 	The moon's disc is drawn here too, and not with the sky, because here it is known how much cloud is in front of it.
 	A cloud that lets half of the sky through does not show half a moon: the disc is a small sharp thing, and what a cloud
@@ -1339,6 +1350,7 @@ export const vf_cloudComposite =
 
 	@group(0) @binding(1) var cloudTexture: texture_2d<f32>;
 	@group(0) @binding(2) var depthTexture: texture_depth_2d;
+	@group(0) @binding(3) var nearTexture: texture_2d<f32>;		// the march's: x how far its cloud began, y how far it went (1e9: the sky)
 
 	@vertex
 	fn vertexMain(@builtin(vertex_index) vertexIndex: u32) -> @builtin(position) vec4f {
@@ -1346,15 +1358,21 @@ export const vf_cloudComposite =
 		return vec4f(corner * 2.0 - 1.0, 0.0, 1.0);
 	}
 
-	fn viewDistance(depth: f32) -> f32 {
-		return CU.screen.w / (depth + CU.screen.z);
+	// how far the thing drawn at a pixel is from the eye, as the march measures it (1e9: the sky)
+	fn distanceAt(pixel: vec2f, depth: f32, size: vec2i) -> f32 {
+		if (${skyTest('depth')}) {
+			return 1000000000.0;
+		}
+		let ndc = vec2f(pixel.x / f32(size.x) * 2.0 - 1.0, 1.0 - pixel.y / f32(size.y) * 2.0);
+		let scenePoint = CU.invViewProjectionMatrix * vec4f(ndc, depth, 1.0);
+		return distance(scenePoint.xyz / scenePoint.w, CU.cameraPosition.xyz);
 	}
 
 	@fragment
 	fn fragmentMain(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
 		let fullSize = vec2i(textureDimensions(depthTexture));
 		let halfSize = vec2i(textureDimensions(cloudTexture));
-		let here = viewDistance(textureLoad(depthTexture, vec2i(fragCoord.xy), 0));
+		let here = distanceAt(fragCoord.xy, textureLoad(depthTexture, vec2i(fragCoord.xy), 0), fullSize);
 
 		// the 9 pixels of the march around this one. (9 and not the nearest 4: every ray of the march starts a different way
 		//		into its first step, by a pattern made to even out over any 3 by 3 block, and this is where it is evened out)
@@ -1367,10 +1385,12 @@ export const vf_cloudComposite =
 		for (var j = -1; j <= 1; j++) {
 			for (var i = -1; i <= 1; i++) {
 				let texel = clamp(base + vec2i(i, j), vec2i(0, 0), halfSize - vec2i(1, 1));
-				let there = viewDistance(textureLoad(depthTexture, min(vec2i(vec2f(texel) * ratio), fullSize - vec2i(1, 1)), 0));
+				let near = textureLoad(nearTexture, texel, 0).xy;
 				let apart = length(vec2f(texel) - place);
-				let weight = (1.0 - 0.3 * apart) / (0.001 + abs(there - here) / here);
-				total += textureLoad(cloudTexture, texel, 0) * weight;
+				let weight = (1.0 - 0.3 * apart) / (0.001 + abs(near.y - here) / min(near.y, here));
+				// (its cloud all further off than what is here: none of it in front of this pixel)
+				let marched = select(textureLoad(cloudTexture, texel, 0), vec4f(0.0, 0.0, 0.0, 1.0), here < near.x);
+				total += marched * weight;
 				weights += weight;
 			}
 		}

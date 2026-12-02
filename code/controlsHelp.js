@@ -3,8 +3,11 @@
 	its helm, on a horse: hunting.js and horse.js say), and under that what they do to the gun or the disc in its hands (each
 	weapon says, setWeaponHelp). Made again only when what it says changes.
 
+	Not shown at all with settings.showKeyHints off (the main menu's Options, General: options.js).
+
 	And a word in the middle of the picture now and then (toast): why a boat could not be put where the player pointed, and so on.
 */
+import { settings } from './settings.js';
 const panel = document.createElement('div');
 panel.style.cssText = 'position: fixed; left: 16px; top: 50%; transform: translateY(-50%); z-index: 5; pointer-events: none; display: none; max-width: 250px; padding: 9px 12px; border-radius: 6px; background: rgba(0, 0, 0, 0.5); color: #e8e8e8; font: 12px/1.35 system-ui, sans-serif; user-select: none;';
 document.body.appendChild(panel);
@@ -27,7 +30,7 @@ function redraw() {
 	if (text == shown) return;
 	shown = text;
 	panel.innerHTML = text;
-	panel.style.display = text ? '' : 'none';
+	panel.style.display = text && settings.showKeyHints !== false ? '' : 'none';
 }
 
 // where the player is: a title and [keys, what they do] lines, or null for nothing. withWeapon: whether the gun's go under it

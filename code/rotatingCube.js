@@ -1,3 +1,4 @@
+import './topologyView.js'	// (first: it wraps WebGPU before anything is made with it, for Debug > View Mode: Topology)
 import { DEPTH_FORMAT, depthTest, DEPTH_CLEAR } from './depthMode.js'
 import {device} from './deviceSelection.js'
 import { frameTexture, drawn } from './deviceSelection.js'

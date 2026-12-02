@@ -171,7 +171,16 @@ export const DAMAGE = { head: 100, chest: 70, belly: 55, leg: 30 };
 const LOCAL_KEYS = new Set([
 	...Object.values(PRESETS).flatMap((preset) => Object.keys(preset)),
 	'step', 'sunCycleCount', 'forestYear', 'forestTreeCount', 'seasonNow', 'snowCover', 'weatherNow', 'shadowMapCenter',
-	'enableSound', 'soundVolume',
+	'enableSound', 'soundVolume', 'showKeyHints',
+	// (the main menu's Options: options.js, what each player sees)
+	'painterly', 'painterlyBrushWidth', 'floraDrawDistance', 'grassWindStrength', 'forestWindStrength', 'forestLeafSize', 'forestLeafThickness',
+	'forestGpuCulling', 'forestDepthFirst', 'cloudLightSteps', 'cloudSkipping', 'cloudFarDetail',
+	'cloudLayers', 'cloudCoverageBias', 'cloudDensity', 'cloudCrispness', 'cloudHeight', 'cloudSizeX', 'cloudSizeY', 'cloudSizeZ', 'cloudDriftSpeed',
+	'cloudHeapAmount', 'cloudPuffAmount', 'cloudHeapSpacing', 'cloudHeapWidth', 'cloudLobes', 'cloudHeapLean', 'cloudBulbSize', 'cloudBulbDepth',
+	'cloudEdgeSoftness', 'cloudBaseRagged', 'cloudWispiness', 'cloudBaseScale', 'cloudHeapTop', 'cloudToweringTop', 'cloudTowering', 'cloudHeightVariety',
+	'cloudSteepness', 'cloudTowerTop', 'cloudTowerWidth', 'cloudDeckFrom', 'cloudDeckDepth', 'cloudSunStrength', 'cloudAmbient', 'cloudForwardScatter',
+	'cloudBackScatter', 'cloudBackShare', 'cloudMultiScatter', 'cloudScatterDepth', 'cloudShadowStrength', 'cloudShadowReach', 'cloudCrevices',
+	'cloudUndersides', 'cloudCirrusAmount', 'cloudCirrusHeight', 'cloudCirrusScale', 'cloudMiddleAmount', 'cloudMiddleHeight', 'cloudMiddleScale',
 	'camPosX', 'camPosY', 'camPosZ', 'camFarPlane', 'camNearPlane', 'gameMode', 'huntingLookSensitivity', 'cameraFlyMode', 'cameraFlySpeed', 'camYaw', 'camPitch',
 	'heightMapResolution', 'topDownCameraHeight', 'shadowMapSize', 'shadowMapPCFKernelSize', 'shadowMapAcneBias',
 	'enablePostEffects', 'enableScreenShadows', 'screenShadowStrength', 'screenShadowThickness', 'screenShadowContrast', 'enableSSAO', 'ssaoRadius',

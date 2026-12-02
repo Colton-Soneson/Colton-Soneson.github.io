@@ -7,6 +7,7 @@ import * as wind from './wind.js'
 import * as ballistics from './ballistics.js'
 import * as hunting from './hunting.js'
 import * as weapons from './weapons.js'
+import * as journal from './journalUI.js'
 import * as plane from './plane.js'
 import * as boat from './boat.js'
 import * as birds from './birds.js'
@@ -229,6 +230,19 @@ town.onCollapse((at) => { bang(at); bang(at); });		// (a house coming down: twic
 ballistics.onBurst((at) => bang(at));		// (a howitzer's shell: shipGuns.js)
 
 // the workings of the gun in the hands: small, close, dry (see weapons.actionSound)
+// A PAGE TURNED (journalUI.js: pageTurn): the sheet's swish as it is swung over (noise swept up and back down through a band), the
+//		flutter of its edge (a few dry ticks), and its soft fall on the others
+journal.onPageTurn((later) => {
+	if (!ctx || ctx.state != 'running') return;
+	const when = ctx.currentTime + later;
+	const swish = noise({ to: effects, when, attack: 0.07, peak: 0.32, decay: 0.07, length: 0.3, frequency: 1400, Q: 0.7 });
+	swish.filter.frequency.setValueAtTime(1100, when);
+	swish.filter.frequency.exponentialRampToValueAtTime(4200, when + 0.12);
+	swish.filter.frequency.exponentialRampToValueAtTime(1800, when + 0.26);
+	for (const after of [0.04, 0.08, 0.11, 0.15, 0.18]) noise({ to: effects, when: when + after + Math.random() * 0.012, peak: 0.06 + Math.random() * 0.06, decay: 0.006, length: 0.03, frequency: 2600 + Math.random() * 2400, Q: 2.5 });
+	noise({ to: effects, when: when + 0.24, attack: 0.004, peak: 0.22, decay: 0.035, length: 0.1, type: 'lowpass', frequency: 650, buffer: brown });
+	soundStats.actions++;
+});
 const ACTIONS = {
 	click: [[0, 'tick', 3200, 0.5]],
 	bolt: [[0, 'slide', 1500, 0.55, 0.09], [0.06, 'tick', 2400, 0.45]],

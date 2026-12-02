@@ -30,6 +30,7 @@ export const settings = {
     discGolfSeed: 1,				//which course: New Course moves it on
     enableSound: true,				//the sound: the wind, the sea, the animals, the guns and the engines, all made as it plays (sound.js). It starts once the page is clicked
     soundVolume: 0.8,				//how loud, 0 to 1
+    showKeyHints: true,				//what the keys do, on the left of the screen (controlsHelp.js). The main menu's Options, General (options.js)
     huntingJumpHeight: 0.5,			//metres
     huntingLookSensitivity: 1.0,	//how far the view turns for the mouse moved
     cameraFlyMode: true,		//WASD + right mouse drag, see cameraControls.js. Off = the camera always looks at the origin
@@ -205,9 +206,9 @@ export const settings = {
 	cloudDriftSpeed: 6.5,				//how many times faster than the wind at the ground the clouds drift
 	cloudSteps: 53,						//steps along each ray through the clouds. More is smoother and costs more
 	cloudResolution: 0,					//the clouds are marched at the size of the frame divided by this: 1 (full), 2 (half), 3 or 4 (a quarter). 0: dynamic, by how near the cloud is (see the next two). The march is most of what they cost
-	cloudFullResWithin: 1200,			//dynamic: cloud nearer than this (metres) is marched at the frame's full size, twice as far at half, four times as far at a quarter, and so on down to the next
+	cloudFullResWithin: 16000,			//dynamic: cloud nearer than this (metres) is marched at the frame's full size, twice as far at half, four times as far at a quarter, and so on down to the next
 	cloudCoarsest: 8,					//dynamic: the coarsest the furthest cloud is marched at, 4 (a quarter of the frame's size) or 8 (an eighth)
-	cloudUpdateEvery: 3,				//every how many frames each pixel of the clouds is marched again, 1 to 16. Between, it carries over what it drew before (moved with the camera and the wind): each frame marches only one pixel in this many, spread evenly over the screen, so the clouds cost about that many times less (vfc_clouds.js: THE UPDATE RATE)
+	cloudUpdateEvery: 16,				//every how many frames each pixel of the clouds is marched again, 1 to 32. Between, it carries over what it drew before (moved with the camera and the wind): each frame marches only one pixel in this many, spread evenly over the screen, so the clouds cost about that many times less (vfc_clouds.js: THE UPDATE RATE)
 	// THE HEAPS, their lighting and the layers above them (clouds.js, vfc_clouds.js): every number of the look, to adjust
 	cloudHeapAmount: 0.3,	//how many of the cells the weather has cloud over grow a heap (more: a closer field of them)
 	cloudPuffAmount: 0.45,	//and how many grow the small puffs, between the heaps and on their flanks
@@ -384,6 +385,8 @@ export const savedWorld = (() => {
 	return save;
 })();
 // THE MAIN MENU's choice (menu.js: put on globalThis.menuStart before any of the game is loaded, main.js): the game mode to start in. (A
-//		save being loaded is in the Survival mode, whatever it says)
+//		save being loaded is in the Survival mode, whatever it says), and the world's seed asked for after New Survival or New Observation
+//		(none: settings.js's own). A save keeps its own world, and a joiner takes the host's
 export const menuStart = globalThis.menuStart ?? null;
 if (menuStart?.mode && !savedWorld) settings.gameMode = menuStart.mode;
+if (Number.isInteger(menuStart?.seed) && menuStart.seed >= 0 && !savedWorld && !menuStart.join) settings.terrainSeed = menuStart.seed;

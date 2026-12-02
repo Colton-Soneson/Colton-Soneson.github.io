@@ -33,8 +33,26 @@ style.textContent = `
 .jr-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 6px 2px; border-bottom: 1px dashed ${FAINT}; }
 .jr-need { font-size: 12px; color: ${SOFT}; }
 .jr-short { color: ${RED}; font-weight: bold; }
+/* THE BOOK (inventoryUI.js): the same size whatever is in it, wider than tall and short of the screen's foot; two leaves, nothing
+	written over the crease (the gutter between them), each read down on its own; the tabs stand up off the top edge like a folder's,
+	the open one in front of the page and run into it */
+.jr-book { position: relative; flex: none; margin: auto; width: min(1480px, 94vw); height: min(740px, calc(100vh - 120px)); }
+.jr-leaves { background-size: 100% 100%, 100% 100%; position: absolute; inset: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 76px; padding: 0 26px; }
+.jr-leaf { overflow: auto; padding: 24px 2px 46px; display: flex; flex-wrap: wrap; gap: 16px; align-content: flex-start; align-items: flex-start; scrollbar-width: thin; scrollbar-color: rgba(43,37,32,0.35) transparent; }
+.jr-help { position: absolute; left: calc(50% + 40px); right: 26px; bottom: 10px; text-align: center; font-size: 11px; color: rgba(43,37,32,0.62); }
+.jr-tabs { position: absolute; top: -29px; display: flex; gap: 4px; }
+.jr-tab { position: relative; z-index: 0; padding: 6px 20px 9px; font-size: 13px; cursor: pointer; background: url(${PAPER}); color: ${INK}; clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%); filter: brightness(0.8) sepia(0.15); box-shadow: inset 0 -7px 9px rgba(40,28,18,0.3); }
+.jr-tab:hover { filter: brightness(0.92) sepia(0.1); }
+.jr-tab-on { z-index: 2; filter: none; font-weight: bold; box-shadow: none; padding-bottom: 12px; margin-bottom: -3px; cursor: default; }
+.jr-tab-on:hover { filter: none; }
 `;
 document.head.appendChild(style);
+
+// A PAGE TURNED: the sound of it (sound.js fills it in), later seconds from now: as the journal is opened, and a tab clicked
+//		(hoisted, and no starting value: sound.js may be loaded first, and set it before this module has run)
+var pageSound;
+export function onPageTurn(fn) { pageSound = fn; }
+export function pageTurn(later = 0) { pageSound?.(later); }
 
 // PULLED OUT, AND PUT AWAY
 const view = new vm.Viewmodel('held journal', MESHES.journal.data);
@@ -47,6 +65,7 @@ export function pull(shown) {
 	state.before = weapons.weaponState.current;
 	if (state.before != 'none') weapons.equipWeapon('none');
 	state.phase = 'pulling'; state.t = 0; state.shown = shown;
+	pageTurn(PULL * 0.55);		// (as the cover comes open)
 	hunting.input.menuOpen = true;
 	if (document.pointerLockElement) document.exitPointerLock();
 	return true;
